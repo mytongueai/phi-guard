@@ -52,7 +52,7 @@ Most privacy filters look at a word and guess whether it is a person. A dental o
 <img src="art/results.svg" alt="Bar chart of the results in the table below." width="100%">
 
 <!-- results -->
-160 sentences written by a separate AI model that was not shown the code, filled in three times each with invented patients. Nobody opened them until the guard was finished. December 2026.
+160 sentences written by a separate AI model that was not shown the code, filled in three times each with invented patients. Nobody opened them until the guard was finished. Six fixes from a separate review came after that, and the numbers did not change. December 2026.
 
 **Everybody gets the same patient list and the same schedule.** The other three do not read either one by themselves, so we handed them the names and numbers.
 

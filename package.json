@@ -1,6 +1,6 @@
 {
   "name": "phi-guard",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "Keeps the patients on your list out of your AI chats. Runs on your computer, between Claude Code and the AI service. No dependencies.",
   "license": "Apache-2.0",

@@ -193,7 +193,7 @@ function readRoster(roster, before) {
     if (n) {
       const key = n.first.join(' ') + '|' + n.last.join(' '),
         old = people.get(key);
-      if (old) old.nicks.push(...n.nicks.filter((x) => !old.nicks.some((y) => y.join(' ') === x.join(' '))));
+      if (old) for (const k of ['nicks', 'lasts']) old[k].push(...n[k].filter((x) => !old[k].some((y) => y.join(' ') === x.join(' '))));
       else people.set(key, { key, name: [r.first, r.last].filter(Boolean).join(' ') || String(r.name), seen: 0, ...n });
       if (r.today) people.get(key).today = true;
     } else skipped++;
@@ -294,15 +294,18 @@ const EVERYDAY = new Set(
 // Names that are common words in small letters too ("the annual max"). For somebody on today's schedule every other name is hidden in small letters as well.
 const SMALL = new Set(
   `the her see sen say real quick sun son song gay few fair free fine current just min max merge marine sack story stout sweat wing wine wooden worthy
-  utter hurt hurley hook horn horner hose hail hair haven hazard ham gall gage fuller full elder early era due duff dow deck clay class cherry champagne
+  utter hurt hook horn horner hose hail hair haven hazard ham gall fuller full elder early era due dow deck clay class cherry champagne
   chew cannon cane camp cable busy buster burrow buck bunch brand brandy brow booker bloom bland blank blaze beam battle barn bark baron arrow almond
-  curry cotton coward cruse crook crowder delay deer dial dove dowdy draw fang fern flower ford fountain garland gentry gill ginger golden grill hatch hazel
-  heath holly ivory jade jolly jumper key kitchen lance lead leach lock lum mantle marrow martin minor minnie misty nation nickel nick nickle nix pack
-  pagan pan partridge patty pat peak peck penny pierce pillow pitcher place plumb plummer prim prime priest pry ralph rector rook rock rocky rose rue
-  rusty dusty sexton shy sherry sierra smart spell spence spring stamper stern stocker stoker stoner strain strait sage tan terry tony trout tucker usher
-  valentine viola violet warden warren wade ward weed wheeler wright yard yang yes zip chip cliff clip bob don sherry jean gene lane ring tab bond chan
-  link ling long lent leger harper hunt hyde ho hong hood hale halter painter palmer parish peel pick pool post fay gem`.split(/\s+/),
+  curry cotton coward cruse crook crowder delay deer dial dove dowdy draw fang fern flower ford fountain garland gentry ginger golden grill hatch hazel
+  ivory jade jolly jumper key kitchen lance lead leach lock mantle marrow minor minnie misty nation nickel nick nickle nix pack
+  pagan pan partridge patty pat peak peck penny pierce pillow pitcher place plumb plummer prim prime priest pry rector rook rock rocky rose rue
+  rusty dusty shy sierra smart spell spence spring stamper stern stocker stoker stoner strain strait sage tan trout usher
+  valentine viola violet warden ward weed wheeler yard yang yes zip chip cliff clip lane ring tab bond
+  link ling long lent leger hunt hood hale halter painter parish peel pick pool post fay gem`.split(/\s+/),
 );
+// On the everyday list because of a town, a trade or a brand, but in small letters nearly always a person.
+const PERSON = new Set('taylor tyler jordan carter parker spencer jack miller turner mason carol abbott dean'.split(' '));
+const NOT_PLURAL = /^(?:this|his|its|was|has|is|as|us|yes|does|goes|gas|bus|plus|thus|dies|ties|lies)$/; // "this" is not two people named Thi
 const NEAR = 100; // how close, in characters, two halves of a name must stand to count as one person
 // Two letters are a name only when written like one: Li, not LI or li, and not the start of an ordinary sentence.
 const TWO = /^(?:am|an|as|at|be|by|do|go|ha|he|hi|if|in|is|it|la|le|ma|me|mr|ms|my|no|of|oh|ok|on|or|pa|so|to|up|us|we)$/;
@@ -387,16 +390,21 @@ function createMasker(roster) {
     for (const seq of [...p.firsts, ...p.nicks, ...p.lasts])
       if (seq[0] === p.middle && seq.length === 1) continue;
       else if (seq.length > 1 || (seq[0].length > 1 && !EVERYDAY.has(seq[0]) && !TWO.test(seq[0]))) push(halves, seq[0], { seq, p });
+      else if (seq[0].length > 1) push(halves, seq[0], { seq, p, quiet: true }); // an everyday word: it only settles whose name it is, once somebody else made it a name
   };
   // Expected today: each part of the name is hidden wherever it is written like a name, everyday word or not, and in small letters too unless it is an ordinary word.
   const learnToday = (p) => {
     learnPerson(p);
-    if (p.strict) return;
-    p.strict = true;
-    learnt++;
-    for (const seq of [...p.firsts, ...p.nicks, ...p.lasts])
-      if (seq.length > 1 || (seq[0].length > 1 && seq[0] !== p.middle))
-        push(halves, seq[0], { seq, p, strict: true, small: seq.some((w) => w.length > 2 && !EVERYDAY.has(w) && !SMALL.has(w)) });
+    if (!p.strict) p.strict = new Set(); // what was learned already; a nickname may arrive later
+    const all = [...p.firsts, ...p.nicks, ...p.lasts],
+      parts = all.flatMap((seq) => (seq.length > 1 ? seq.filter((w) => !PARTICLE.test(w)).map((w) => [w]) : [])); // the Jo in Jo Ann
+    for (const seq of [...all, ...parts]) {
+      const key = seq.join(' ');
+      if (p.strict.has(key) || (seq.length === 1 && (key.length < 2 || key === p.middle))) continue;
+      p.strict.add(key);
+      learnt++;
+      push(halves, seq[0], { seq, p, strict: true, small: seq.some((w) => w.length > 1 && !TWO.test(w) && !SMALL.has(w) && (!EVERYDAY.has(w) || PERSON.has(w))) });
+    }
   };
   const load = () => {
     for (const [kind, word, v] of known.values) remember(kind, word, v, false);
@@ -414,7 +422,10 @@ function createMasker(roster) {
     for (let j = 0; j < seq.length; j++) {
       const t = ws[k + j];
       if (!t || (j && (t.at - ws[k + j - 1].end > FAR || !GAP.test(text.slice(ws[k + j - 1].end, t.at))))) return 0;
-      if (t.w !== seq[j]) return j === seq.length - 1 && t.w === seq[j] + 's' ? t.end - 1 : 0;
+      if (t.w !== seq[j]) {
+        if (j < seq.length - 1 || NOT_PLURAL.test(t.w)) return 0;
+        return t.w === seq[j] + 's' ? t.end - 1 : /(?:[sxz]|ch|sh)$/.test(seq[j]) && t.w === seq[j] + 'es' ? t.end - 2 : 0;
+      }
     }
     return ws[k + seq.length - 1].end;
   }
@@ -546,16 +557,18 @@ function createMasker(roster) {
     for (let k = 0; k < ws.length; k++) {
       const t = ws[k];
       let best = null;
+      const ends = new Map(); // a shorter reading, for when part of the longest one is already somebody else's
       const offer = (p, end) => {
+        if (!ends.has(end)) ends.set(end, p);
         const seen = p.seen > opened ? p.seen : 0;
         if (!best || end > best.end || (end === best.end && seen > best.seen)) best = { p, end, seen };
       };
-      const w = [t.w, ...(t.w.endsWith('s') ? [t.w.slice(0, -1)] : [])];
+      const w = [t.w, ...(t.w.endsWith('s') ? [t.w.slice(0, -1)] : []), ...(t.w.endsWith('es') ? [t.w.slice(0, -2)] : [])];
       const fits = (h) => t.up || h.small;
       if (halves.size) {
         for (const x of w) {
           for (const h of halves.get(x) || NONE) {
-            if (!fits(h)) continue;
+            if (h.quiet || !fits(h)) continue;
             const end = endOf(text, ws, k, h.seq);
             if (
               !end ||
@@ -575,8 +588,9 @@ function createMasker(roster) {
       meet(t.at);
       // Ask again now that everybody named before this word has been counted.
       const seen = (p) => (p.seen > opened ? p.seen : 0);
-      for (const x of w) for (const h of halves.get(x) || NONE) if (fits(h) && endOf(text, ws, k, h.seq) === best.end && seen(h.p) > seen(best.p)) best.p = h.p;
+      for (const x of w) for (const h of halves.get(x) || NONE) if ((fits(h) || h.quiet) && endOf(text, ws, k, h.seq) === best.end && seen(h.p) > seen(best.p)) best.p = h.p;
       if (spanOfName(best.p, t.at, best.end, text, take)) best.p.seen = ++clock;
+      else for (const [end, p] of [...ends].sort((x, y) => y[0] - x[0])) if (end < best.end && spanOfName(p, t.at, end, text, take)) break;
     }
     meet(Infinity);
   }
