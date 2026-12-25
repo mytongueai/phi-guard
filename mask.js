@@ -291,6 +291,18 @@ const EVERYDAY = new Set(
     /\s+/,
   ),
 );
+// Names that are common words in small letters too ("the annual max"). For somebody on today's schedule every other name is hidden in small letters as well.
+const SMALL = new Set(
+  `the her see sen say real quick sun son song gay few fair free fine current just min max merge marine sack story stout sweat wing wine wooden worthy
+  utter hurt hurley hook horn horner hose hail hair haven hazard ham gall gage fuller full elder early era due duff dow deck clay class cherry champagne
+  chew cannon cane camp cable busy buster burrow buck bunch brand brandy brow booker bloom bland blank blaze beam battle barn bark baron arrow almond
+  curry cotton coward cruse crook crowder delay deer dial dove dowdy draw fang fern flower ford fountain garland gentry gill ginger golden grill hatch hazel
+  heath holly ivory jade jolly jumper key kitchen lance lead leach lock lum mantle marrow martin minor minnie misty nation nickel nick nickle nix pack
+  pagan pan partridge patty pat peak peck penny pierce pillow pitcher place plumb plummer prim prime priest pry ralph rector rook rock rocky rose rue
+  rusty dusty sexton shy sherry sierra smart spell spence spring stamper stern stocker stoker stoner strain strait sage tan terry tony trout tucker usher
+  valentine viola violet warden warren wade ward weed wheeler wright yard yang yes zip chip cliff clip bob don sherry jean gene lane ring tab bond chan
+  link ling long lent leger harper hunt hyde ho hong hood hale halter painter palmer parish peel pick pool post fay gem`.split(/\s+/),
+);
 const NEAR = 100; // how close, in characters, two halves of a name must stand to count as one person
 // Two letters are a name only when written like one: Li, not LI or li, and not the start of an ordinary sentence.
 const TWO = /^(?:am|an|as|at|be|by|do|go|ha|he|hi|if|in|is|it|la|le|ma|me|mr|ms|my|no|of|oh|ok|on|or|pa|so|to|up|us|we)$/;
@@ -376,9 +388,19 @@ function createMasker(roster) {
       if (seq[0] === p.middle && seq.length === 1) continue;
       else if (seq.length > 1 || (seq[0].length > 1 && !EVERYDAY.has(seq[0]) && !TWO.test(seq[0]))) push(halves, seq[0], { seq, p });
   };
+  // Expected today: each part of the name is hidden wherever it is written like a name, everyday word or not, and in small letters too unless it is an ordinary word.
+  const learnToday = (p) => {
+    learnPerson(p);
+    if (p.strict) return;
+    p.strict = true;
+    learnt++;
+    for (const seq of [...p.firsts, ...p.nicks, ...p.lasts])
+      if (seq.length > 1 || (seq[0].length > 1 && seq[0] !== p.middle))
+        push(halves, seq[0], { seq, p, strict: true, small: seq.some((w) => w.length > 2 && !EVERYDAY.has(w) && !SMALL.has(w)) });
+  };
   const load = () => {
     for (const [kind, word, v] of known.values) remember(kind, word, v, false);
-    for (const p of known.list) if (p.today) learnPerson(p); // expected today: as good as named
+    for (const p of known.list) if (p.today) learnToday(p);
   };
   load();
   // A newer copy of the list. It only adds: nobody covered earlier in this chat is uncovered by it.
@@ -529,13 +551,15 @@ function createMasker(roster) {
         if (!best || end > best.end || (end === best.end && seen > best.seen)) best = { p, end, seen };
       };
       const w = [t.w, ...(t.w.endsWith('s') ? [t.w.slice(0, -1)] : [])];
-      if (t.up) {
+      const fits = (h) => t.up || h.small;
+      if (halves.size) {
         for (const x of w) {
           for (const h of halves.get(x) || NONE) {
+            if (!fits(h)) continue;
             const end = endOf(text, ws, k, h.seq);
             if (
               !end ||
-              /^-\p{Lu}/u.test(text.slice(end, end + 2)) ||
+              (!h.strict && /^-\p{Lu}/u.test(text.slice(end, end + 2))) ||
               (h.seq[0].length === 2 && h.seq.length === 1 && text.slice(t.at + 1, t.end) === text.slice(t.at + 1, t.end).toUpperCase())
             )
               continue;
@@ -551,7 +575,7 @@ function createMasker(roster) {
       meet(t.at);
       // Ask again now that everybody named before this word has been counted.
       const seen = (p) => (p.seen > opened ? p.seen : 0);
-      for (const x of w) for (const h of halves.get(x) || NONE) if (endOf(text, ws, k, h.seq) === best.end && seen(h.p) > seen(best.p)) best.p = h.p;
+      for (const x of w) for (const h of halves.get(x) || NONE) if (fits(h) && endOf(text, ws, k, h.seq) === best.end && seen(h.p) > seen(best.p)) best.p = h.p;
       if (spanOfName(best.p, t.at, best.end, text, take)) best.p.seen = ++clock;
     }
     meet(Infinity);
