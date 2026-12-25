@@ -53,7 +53,7 @@ export function results(rows, note) {
   const H = 30 + rows.reduce((h, g) => h + 18 + g.bars.length * 12, 0) + 16, l = new Layer().box(0, 0, W, H, 'ground', 'line'); l.text(note.title, 12, 10, 'bone');
   let y = 28;
   rows.forEach((g) => { l.text(g.name, 12, y, 'sun').text(g.better, W - 12 - g.better.length * 6, y, 'dim');
-    g.bars.forEach(([who, v], i) => { const by = y + 12 + i * 12, x = 128, full = 150, n = Math.round((v / 100) * full), c = who.startsWith('Presidio') ? 'sky' : 'gum'; l.text(who, 12, by, 'bone').rect(x, by, full, 7, 'panel'); for (let k = 0; k < n; k += 3) l.rect(x + k, by, Math.min(2, n - k), 7, c); if (v > 0 && n === 0) l.rect(x, by, 1, 7, c); const t = v.toFixed(v >= 99.95 || v === 0 ? 0 : 1) + '%'; l.text(t, x + full + 5, by, 'bone'); });   y += 18 + g.bars.length * 12; });
+    g.bars.forEach(([who, v], i) => { const by = y + 12 + i * 12, x = 128, full = 150, n = Math.round((v / 100) * full), c = who.startsWith('PHI Guard') ? 'gum' : 'sky'; l.text(who, 12, by, 'bone').rect(x, by, full, 7, 'panel'); for (let k = 0; k < n; k += 3) l.rect(x + k, by, Math.min(2, n - k), 7, c); if (v > 0 && n === 0) l.rect(x, by, 1, 7, c); const t = v.toFixed(v >= 99.95 || v === 0 ? 0 : 1) + '%'; l.text(t, x + full + 5, by, 'bone'); });   y += 18 + g.bars.length * 12; });
   l.text(note.foot, 12, H - 13, 'dim');
   return page(W, H, note.alt, l.svg());
 }
@@ -61,7 +61,7 @@ export function results(rows, note) {
 export function scoreboard(R) {
   const T = R.tools, who = [['PHI Guard', "PHI Guard, live list and today's schedule"], ['OpenAI', 'OpenAI Privacy Filter, same list and schedule'], ['OpenMed', 'OpenMed, same list and schedule'], ['Presidio', 'Presidio, same list and schedule']], bars = (k) => who.map(([n, t]) => [n, T[t][k]]);
   const rows = [{ name: 'Full names hidden', better: 'more is better', bars: bars('full name') }, { name: 'First or last name alone', better: 'more is better', bars: bars('one name alone') }, { name: 'Hidden by mistake', better: 'less is better', bars: bars('hidden by mistake') }];
-  return results(rows, { title: `${R.texts} invented texts, ${R.people.toLocaleString('en-US')} invented patients`, foot: 'December 2026. Run it yourself: npm run bench', alt: 'Bar chart. ' + rows.map((r) => r.name + ': ' + r.bars.map(([n, v]) => `${n} ${v}%`).join(', ')).join('. ') + '.' });
+  return results(rows, { title: `${R.texts} invented texts. Same list and schedule for all`, foot: 'December 2026. Run it yourself: npm run bench', alt: 'Bar chart. ' + rows.map((r) => r.name + ': ' + r.bars.map(([n, v]) => `${n} ${v}%`).join(', ')).join('. ') + '.' });
 }
 export function social() {
   const l = new Layer().rect(0, 0, 320, 160, 'ground'), m = createMasker({ people: [{ first: 'Maya', last: 'Brightwell' }] });
