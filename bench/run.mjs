@@ -1,8 +1,7 @@
-// node bench/run.mjs [bench/cases/final-set.jsonl] [--save] [--presidio <python with presidio-analyzer>]
+// node bench/run.mjs [bench/cases/fresh-set.jsonl] [--write] [--save] [--others bench/out/others.jsonl]
 // Counts how many planted details each tool hides completely, and how many ordinary things it hides by mistake. Invented people only.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { office, fill, csv, rng } from './fill.mjs';
 const need = createRequire(import.meta.url),
@@ -10,11 +9,11 @@ const need = createRequire(import.meta.url),
   { peopleFromCsv } = need('../list.js');
 const HERE = new URL('.', import.meta.url).pathname,
   args = process.argv.slice(2),
-  pi = args.indexOf('--presidio'),
-  py = pi >= 0 ? args.splice(pi, 2)[1] : null;
+  oi = args.indexOf('--others'),
+  others = oi >= 0 ? args.splice(oi, 2)[1] : null;
 const si = args.indexOf('--save'),
   save = si >= 0 && args.splice(si, 1).length > 0;
-const file = args[0] || path.join(HERE, 'cases/final-set.jsonl'),
+const file = args.find((a) => !a.startsWith('--')) || path.join(HERE, 'cases/fresh-set.jsonl'),
   OUT = path.join(HERE, 'out');
 fs.mkdirSync(OUT, { recursive: true });
 const people = office(1224),
@@ -33,11 +32,19 @@ const TOK = /\[\[(?:Patient|phone|ssn|date|id|text)-\d+(?:\.\d+)?\]\]/g;
 // A day sheet of 40 patients: the ones in the text and others picked at random.
 const pick = rng(5),
   daySheet = (c) => [...c.who, ...Array.from({ length: Math.max(0, 40 - c.who.length) }, () => people[Math.floor(pick() * people.length)])];
+for (const c of cases) c.day = daySheet(c);
+// --write: the texts, the people and the day sheets, for others.py to read. It runs the other tools on the same texts.
+if (args.includes('--write')) {
+  fs.writeFileSync(OUT + '/people.json', JSON.stringify(people));
+  fs.writeFileSync(OUT + '/cases.jsonl', cases.map((c) => JSON.stringify({ id: c.id, text: c.text, day: c.day.map((p) => [p.first, p.last]) }) + '\n').join(''));
+  console.log('Wrote ' + cases.length + ' texts to bench/out');
+  process.exit(0);
+}
 // Which characters of the original were hidden: the output is walked and every stand-in is put back by the guard itself.
 function ours(roster, withDay) {
   return new Map(
     cases.map((c) => {
-      const m = createMasker(withDay ? { people: [...roster.people, ...list(daySheet(c)).people.map((p) => ({ ...p, today: true }))] } : roster),
+      const m = createMasker(withDay ? { people: [...roster.people, ...list(c.day).people.map((p) => ({ ...p, today: true }))] } : roster),
         out = m.mask(c.text, {}),
         spans = [];
       let at = 0,
@@ -60,30 +67,13 @@ const tools = {
   "PHI Guard, this morning's list": ours(list(people.filter((p) => !p.isNew))),
   'PHI Guard, no list': ours(undefined),
 };
-if (py) {
-  fs.writeFileSync(OUT + '/people.json', JSON.stringify(people));
-  const parts = 4,
-    runs = Array.from({ length: parts }, (_, k) => {
-      const f = (n) => `${OUT}/${n}-${k}.jsonl`;
-      fs.writeFileSync(f('cases'), cases.filter((c, i) => i % parts === k).map((c) => JSON.stringify(c) + '\n').join('')); // prettier-ignore
-      return new Promise((ok, no) =>
-        spawn(py, [path.join(HERE, 'presidio.py'), f('cases'), OUT + '/people.json', f('presidio')], { stdio: ['ignore', 'inherit', 'inherit'] }).on(
-          'exit',
-          (code) => (code ? no(new Error('Presidio stopped')) : ok(f('presidio'))),
-        ),
-      );
-    });
-  const rows = (await Promise.all(runs)).flatMap((f) =>
-    fs
-      .readFileSync(f, 'utf8')
-      .trim()
-      .split('\n')
-      .map((l) => JSON.parse(l)),
-  );
-  tools['Presidio, as it comes'] = new Map(rows.map((x) => [x.id, x.default]));
-  tools['Presidio, with the same list'] = new Map(rows.map((x) => [x.id, x.list]));
-  tools['Presidio, set up for this job, same list'] = new Map(rows.map((x) => [x.id, x.job]));
-}
+// What the other tools hid, one line for each tool and text: {tool, id, spans}
+if (others)
+  for (const l of fs.readFileSync(others, 'utf8').trim().split('\n')) {
+    const x = JSON.parse(l);
+    (tools[x.tool] || (tools[x.tool] = new Map())).set(x.id, x.spans);
+  }
+for (const [n, hits] of Object.entries(tools)) if (hits.size !== cases.length) throw new Error(n + ' has ' + hits.size + ' texts, not ' + cases.length);
 const letter = /[\p{L}\p{N}]/u,
   KINDS = ['full name', 'phone', 'birth date', 'Social Security number', 'member or chart number', 'one name alone'],
   result = {};

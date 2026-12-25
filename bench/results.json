@@ -1,17 +1,17 @@
 {
-  "set": "final-set.jsonl",
+  "set": "fresh-set.jsonl",
   "sentences": 160,
   "texts": 480,
   "people": 3000,
   "counts": {
-    "full name": 627,
-    "phone": 216,
-    "birth date": 231,
-    "Social Security number": 33,
-    "member or chart number": 243,
-    "one name alone": 516,
-    "all but one name alone": 1350,
-    "ordinary things": 1062
+    "full name": 168,
+    "phone": 66,
+    "birth date": 96,
+    "Social Security number": 18,
+    "member or chart number": 102,
+    "one name alone": 531,
+    "all but one name alone": 450,
+    "ordinary things": 1557
   },
   "tools": {
     "PHI Guard, live list and today's schedule": {
@@ -20,9 +20,9 @@
       "birth date": 100,
       "Social Security number": 100,
       "member or chart number": 100,
-      "one name alone": 97.7,
+      "one name alone": 99.6,
       "all but one name alone": 100,
-      "hidden by mistake": 0.2
+      "hidden by mistake": 2.2
     },
     "PHI Guard, live list": {
       "full name": 100,
@@ -30,59 +30,119 @@
       "birth date": 100,
       "Social Security number": 100,
       "member or chart number": 100,
-      "one name alone": 60.1,
+      "one name alone": 28.4,
       "all but one name alone": 100,
-      "hidden by mistake": 0.1
+      "hidden by mistake": 1.5
     },
     "PHI Guard, this morning's list": {
-      "full name": 88.7,
-      "phone": 94.4,
-      "birth date": 93.9,
+      "full name": 92.9,
+      "phone": 95.5,
+      "birth date": 97.9,
       "Social Security number": 100,
-      "member or chart number": 94.7,
-      "one name alone": 54.8,
-      "all but one name alone": 91.9,
-      "hidden by mistake": 0.1
+      "member or chart number": 98,
+      "one name alone": 24.9,
+      "all but one name alone": 95.8,
+      "hidden by mistake": 1.5
     },
     "PHI Guard, no list": {
       "full name": 0,
-      "phone": 70.8,
-      "birth date": 45.5,
+      "phone": 72.7,
+      "birth date": 59.4,
       "Social Security number": 100,
-      "member or chart number": 34.6,
+      "member or chart number": 64.7,
       "one name alone": 0,
-      "all but one name alone": 27.8,
-      "hidden by mistake": 0
+      "all but one name alone": 42,
+      "hidden by mistake": 1.5
     },
-    "Presidio, as it comes": {
-      "full name": 70.5,
-      "phone": 98.6,
-      "birth date": 96.1,
+    "OpenMed, as it comes": {
+      "full name": 99.4,
+      "phone": 81.8,
+      "birth date": 100,
       "Social Security number": 100,
-      "member or chart number": 51.9,
-      "one name alone": 69.4,
-      "all but one name alone": 76.7,
-      "hidden by mistake": 49.8
+      "member or chart number": 74.5,
+      "one name alone": 95.5,
+      "all but one name alone": 91.3,
+      "hidden by mistake": 20.7
     },
-    "Presidio, with the same list": {
+    "OpenMed, same list": {
       "full name": 100,
       "phone": 100,
-      "birth date": 96.1,
-      "Social Security number": 100,
-      "member or chart number": 100,
-      "one name alone": 70.3,
-      "all but one name alone": 99.3,
-      "hidden by mistake": 49.8
-    },
-    "Presidio, set up for this job, same list": {
-      "full name": 100,
-      "phone": 99.5,
       "birth date": 100,
       "Social Security number": 100,
       "member or chart number": 100,
-      "one name alone": 64.7,
-      "all but one name alone": 99.9,
-      "hidden by mistake": 1.6
+      "one name alone": 93.8,
+      "all but one name alone": 100,
+      "hidden by mistake": 3.2
+    },
+    "OpenMed, same list and schedule": {
+      "full name": 100,
+      "phone": 100,
+      "birth date": 100,
+      "Social Security number": 100,
+      "member or chart number": 100,
+      "one name alone": 99.8,
+      "all but one name alone": 100,
+      "hidden by mistake": 4
+    },
+    "OpenAI Privacy Filter, as it comes": {
+      "full name": 78,
+      "phone": 90.9,
+      "birth date": 91.7,
+      "Social Security number": 100,
+      "member or chart number": 75.5,
+      "one name alone": 71.2,
+      "all but one name alone": 83.1,
+      "hidden by mistake": 12.2
+    },
+    "OpenAI Privacy Filter, same list": {
+      "full name": 100,
+      "phone": 100,
+      "birth date": 100,
+      "Social Security number": 100,
+      "member or chart number": 100,
+      "one name alone": 71.8,
+      "all but one name alone": 100,
+      "hidden by mistake": 5.7
+    },
+    "OpenAI Privacy Filter, same list and schedule": {
+      "full name": 100,
+      "phone": 100,
+      "birth date": 100,
+      "Social Security number": 100,
+      "member or chart number": 100,
+      "one name alone": 97.2,
+      "all but one name alone": 100,
+      "hidden by mistake": 6.4
+    },
+    "Presidio, as it comes": {
+      "full name": 75,
+      "phone": 98.5,
+      "birth date": 97.9,
+      "Social Security number": 100,
+      "member or chart number": 61.8,
+      "one name alone": 66.5,
+      "all but one name alone": 81.3,
+      "hidden by mistake": 41.2
+    },
+    "Presidio, same list": {
+      "full name": 100,
+      "phone": 100,
+      "birth date": 100,
+      "Social Security number": 100,
+      "member or chart number": 100,
+      "one name alone": 59.5,
+      "all but one name alone": 100,
+      "hidden by mistake": 4.6
+    },
+    "Presidio, same list and schedule": {
+      "full name": 100,
+      "phone": 100,
+      "birth date": 100,
+      "Social Security number": 100,
+      "member or chart number": 100,
+      "one name alone": 96.8,
+      "all but one name alone": 100,
+      "hidden by mistake": 5.3
     }
   }
 }

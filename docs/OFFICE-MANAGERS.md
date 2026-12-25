@@ -25,7 +25,7 @@ Use made-up people. It is a demonstration, not a place for your real list.
 | It covers | It does not cover |
 |---|---|
 | First and last names on your list, however they are typed: capitals, accents, "Last, First" | Anyone who is not on your list: a spouse, a neighbor, a new patient you have not added |
-| A first name alone, for patients on today's schedule | A first name alone for everybody else, until you have typed the full name once |
+| A first name alone, for patients on today's schedule, even May or Grace (with a capital) | A first name alone for everybody else, until you have typed the full name once |
 | Phone numbers and Social Security numbers | Street addresses and email addresses |
 | Birth dates: any on your list, others when "DOB" or "born" is next to them | A story that gives someone away without a name |
 | Member and chart numbers: any on your list, others when the word is next to them | X-rays, photos, PDFs, Word files |

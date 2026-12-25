@@ -30,7 +30,7 @@ The same person, phone number or birth date written two ways gets one number wit
 ## What it misses
 
 - A person who is not on the list.
-- A first or last name alone, unless that patient is on today's schedule or was already named in full in the chat. A name that is also an everyday word (Will, Grace, Baker) is never caught alone.
+- A first or last name alone, unless that patient is on today's schedule or was already named in full in the chat. A name that is also an everyday word (Will, Grace, Baker) is caught alone only for patients on today's schedule, and only with a capital. The price: if a patient named May is coming in, the month of May is hidden too. It comes back in the reply.
 - A name with no space or mark in it, as in `TheoVantrell.pdf`, and names in scripts written without spaces.
 - Two patients with exactly the same name share one stand-in.
 - A listed name typed with a spelling mistake.
@@ -41,7 +41,7 @@ The same person, phone number or birth date written two ways gets one number wit
 - Tools that act for you on your computer get real values by design. If the AI writes a shell command that sends a file somewhere, the real file goes.
 - Only what goes to the address Claude Code calls for its AI service is read. Other connections made by plugins or MCP servers are not. Cloud sessions and Remote Control send the chat another way, so the launcher refuses to open them.
 - A request that cannot be read as JSON goes out unchanged and is counted on the receipt.
-- A name alone in small letters ("maya called").
+- A name alone in small letters ("maya called"), unless that patient is on today's schedule and the name is not an everyday word.
 
 It also hides a little too much at times: an appointment date that is the same day as some patient's birth date is swapped too. It comes back exactly.
 

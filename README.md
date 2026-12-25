@@ -44,7 +44,7 @@ Want to see what would leave before anything does? `phi-guard check note.txt` pr
 Most privacy filters look at a word and guess whether it is a person. A dental office already knows its patients, so PHI Guard looks them up.
 
 - **Checked before every message.** Save a new list and the next message uses it. No restart.
-- **Knows who is coming in.** For patients on today's schedule, *"Maya is running late"* is enough. The last name is not needed.
+- **Knows who is coming in.** For patients on today's schedule, *"Maya is running late"* is enough. That holds even for names that are also everyday words, like May or Grace.
 - **Leaves the work readable.** Tooth numbers, procedure codes, fees and visit dates stay as they are, so the AI can still do its job.
 
 ## How it did
@@ -52,29 +52,43 @@ Most privacy filters look at a word and guess whether it is a person. A dental o
 <img src="art/results.svg" alt="Bar chart of the results in the table below." width="100%">
 
 <!-- results -->
-160 sentences written by a separate AI model that was not shown the code, and filled in three times each with invented patients. We opened them once the guard was finished. Three small fixes from a separate review came after that, and the numbers did not change. December 2026.
+160 sentences written by a separate AI model that was not shown the code, filled in three times each with invented patients. Nobody opened them until the guard was finished. December 2026.
 
-| | PHI Guard | Presidio, set up for this, same list | Presidio, as it comes |
-|---|---|---|---|
-| Full names hidden (627) | 100% | 100% | 70.5% |
-| First or last name alone (516) | 97.7% | 64.7% | 69.4% |
-| Phone numbers (216) | 100% | 99.5% | 98.6% |
-| Birth dates (231) | 100% | 100% | 96.1% |
-| Social Security numbers (33) | 100% | 100% | 100% |
-| Member and chart numbers (243) | 100% | 100% | 51.9% |
-| **Ordinary things hidden by mistake**, less is better (1062) | 0.2% | 1.6% | 49.8% |
+**Everybody gets the same patient list and the same schedule.** The other three do not read either one by themselves, so we handed them the names and numbers.
 
-PHI Guard had the patient list and a day sheet of 40 people with the patient on it. Without the day sheet, a name alone was hidden 60.1% of the time, which is behind Presidio. With no list at all, it hides no names.
+| | PHI Guard | OpenAI Privacy Filter | OpenMed | Presidio |
+|---|---|---|---|---|
+| Full names hidden (168) | 100% | 100% | 100% | 100% |
+| First or last name alone (531) | 99.6% | 97.2% | 99.8% | 96.8% |
+| Phone numbers (66) | 100% | 100% | 100% | 100% |
+| Birth dates (96) | 100% | 100% | 100% | 100% |
+| Social Security numbers (18) | 100% | 100% | 100% | 100% |
+| Member and chart numbers (102) | 100% | 100% | 100% | 100% |
+| **Ordinary things hidden by mistake**, less is better (1557) | 2.2% | 6.4% | 4% | 5.3% |
+
+**Nobody gets a list.** This is where the others are better. They can find a stranger. PHI Guard without a list hides no names.
+
+| | PHI Guard | OpenAI Privacy Filter | OpenMed | Presidio |
+|---|---|---|---|---|
+| Full names hidden (168) | 0% | 78% | 99.4% | 75% |
+| First or last name alone (531) | 0% | 71.2% | 95.5% | 66.5% |
+| Phone numbers (66) | 72.7% | 90.9% | 81.8% | 98.5% |
+| Birth dates (96) | 59.4% | 91.7% | 100% | 97.9% |
+| Social Security numbers (18) | 100% | 100% | 100% | 100% |
+| Member and chart numbers (102) | 64.7% | 75.5% | 74.5% | 61.8% |
+| **Ordinary things hidden by mistake**, less is better (1557) | 1.5% | 12.2% | 20.7% | 41.2% |
+
+The schedule matters. For a patient who is not coming in today, PHI Guard hides a first or last name alone 28.4% of the time, and all three of the others do better.
 <!-- /results -->
 
-[Microsoft Presidio](https://github.com/microsoft/presidio) is a good, general tool, and it can find people nobody listed, which PHI Guard cannot. It was run two ways: as it comes, and set up for this job with the same patient list. The sentences, the invented people and the script are in [`bench/`](bench), so you can check us or prove us wrong.
+[OpenAI Privacy Filter](https://github.com/openai/privacy-filter), [OpenMed](https://github.com/maziyarpanahi/openmed) and [Presidio](https://github.com/data-privacy-stack/presidio) are good, general tools, and we picked them because they are widely used and free. The sentences, the invented people, the settings and the script are in [`bench/`](bench), so you can check us or prove us wrong.
 
 ## What it misses
 
 Please read this part before you trust it.
 
 - **Anyone who is not on your list.** A spouse, a neighbor, a patient you have not added yet.
-- **A first or last name alone**, unless that person is on today's schedule or was already named in full in the chat.
+- **A first or last name alone**, unless that person is on today's schedule or was already named in full in the chat. Even then, a name that is also an everyday word gets through when it is typed in small letters: "joy is here".
 - **Street addresses and email addresses.**
 - **Anything inside a picture, an X-ray, a PDF or a Word file.**
 - **A listed name with a typo in it.**
@@ -97,7 +111,7 @@ It works with **Claude Code** on a **Mac**, with an ordinary Anthropic login. Wi
 
 ## Not the only one
 
-Swapping details on your own computer and putting them back is not a new idea. [Presidio](https://github.com/microsoft/presidio), [veil](https://github.com/Mpawlowski5467/veil), [pii-hole](https://github.com/k3a/pii-hole) and others do versions of it, and are worth a look. What we wanted and did not find was one that starts from the office's own patient list, keeps up with it during the day, and leaves dental work readable.
+Swapping details on your own computer and putting them back is not a new idea. [Presidio](https://github.com/data-privacy-stack/presidio), [veil](https://github.com/Mpawlowski5467/veil), [pii-hole](https://github.com/k3a/pii-hole) and others do versions of it, and are worth a look. What we wanted and did not find was one that starts from the office's own patient list, keeps up with it during the day, and leaves dental work readable.
 
 ## Help
 
