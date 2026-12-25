@@ -1,0 +1,88 @@
+{
+  "set": "final-set.jsonl",
+  "sentences": 160,
+  "texts": 480,
+  "people": 3000,
+  "counts": {
+    "full name": 627,
+    "phone": 216,
+    "birth date": 231,
+    "Social Security number": 33,
+    "member or chart number": 243,
+    "one name alone": 516,
+    "all but one name alone": 1350,
+    "ordinary things": 1062
+  },
+  "tools": {
+    "PHI Guard, live list and today's schedule": {
+      "full name": 100,
+      "phone": 100,
+      "birth date": 100,
+      "Social Security number": 100,
+      "member or chart number": 100,
+      "one name alone": 97.7,
+      "all but one name alone": 100,
+      "hidden by mistake": 0.2
+    },
+    "PHI Guard, live list": {
+      "full name": 100,
+      "phone": 100,
+      "birth date": 100,
+      "Social Security number": 100,
+      "member or chart number": 100,
+      "one name alone": 60.1,
+      "all but one name alone": 100,
+      "hidden by mistake": 0.1
+    },
+    "PHI Guard, this morning's list": {
+      "full name": 88.7,
+      "phone": 94.4,
+      "birth date": 93.9,
+      "Social Security number": 100,
+      "member or chart number": 94.7,
+      "one name alone": 54.8,
+      "all but one name alone": 91.9,
+      "hidden by mistake": 0.1
+    },
+    "PHI Guard, no list": {
+      "full name": 0,
+      "phone": 70.8,
+      "birth date": 45.5,
+      "Social Security number": 100,
+      "member or chart number": 34.6,
+      "one name alone": 0,
+      "all but one name alone": 27.8,
+      "hidden by mistake": 0
+    },
+    "Presidio, as it comes": {
+      "full name": 70.5,
+      "phone": 98.6,
+      "birth date": 96.1,
+      "Social Security number": 100,
+      "member or chart number": 51.9,
+      "one name alone": 69.4,
+      "all but one name alone": 76.7,
+      "hidden by mistake": 49.8
+    },
+    "Presidio, with the same list": {
+      "full name": 100,
+      "phone": 100,
+      "birth date": 96.1,
+      "Social Security number": 100,
+      "member or chart number": 100,
+      "one name alone": 70.3,
+      "all but one name alone": 99.3,
+      "hidden by mistake": 49.8
+    },
+    "Presidio, set up for this job, same list": {
+      "full name": 100,
+      "phone": 99.5,
+      "birth date": 100,
+      "Social Security number": 100,
+      "member or chart number": 100,
+      "one name alone": 64.7,
+      "all but one name alone": 99.9,
+      "hidden by mistake": 1.6
+    }
+  }
+}

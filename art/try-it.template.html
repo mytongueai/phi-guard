@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src '{{HASH}}'; form-action 'none'; base-uri 'none'">
+<title>Try PHI Guard</title>
+<style>
+  :root { --ground: #0e2a33; --panel: #15404c; --line: #2f6270; --bone: #f7f1e3; --dim: #a9c6ca; --gum: #ff8fb3; --mint: #7fe3c4; --sun: #ffd166; --sky: #8ec9ff; --lilac: #cdb8ff; --ink: #0b2027; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--bone); font: 16px/1.55 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 20px 64px; }
+  header { display: flex; align-items: center; gap: 20px; margin-bottom: 8px; }
+  header .tooth { width: 72px; flex: none; } header .name { width: min(324px, 60vw); display: block; }
+  p { max-width: 68ch; margin: 12px 0; } .quiet { color: var(--dim); }
+  h2 { font-size: 16px; margin: 0 0 8px; display: flex; gap: 10px; align-items: center; } h2::before { content: ""; width: 8px; height: 16px; background: var(--c); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 28px 0 20px; } @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+  textarea, .sees { width: 100%; min-height: 232px; margin: 0; padding: 16px; border: 3px solid var(--line); background: var(--panel); color: var(--bone); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; resize: vertical; }
+  textarea:focus-visible, button:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+  .list textarea { min-height: 128px; }
+  mark { color: var(--ink); padding: 1px 3px; background: var(--dim); } mark.Patient { background: var(--gum); } mark.phone { background: var(--mint); } mark.date { background: var(--sun); } mark.id { background: var(--sky); } mark.ssn { background: var(--lilac); }
+  button { font: inherit; color: var(--ink); background: var(--sun); border: 0; padding: 10px 16px; box-shadow: 0 4px 0 #b98d2c; cursor: pointer; } button:active { transform: translateY(4px); box-shadow: none; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-top: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <header><svg class="tooth" viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true">{{TOOTH}}</svg><h1 style="margin:0"><svg class="name" viewBox="0 0 54 8" shape-rendering="crispEdges" role="img" aria-label="PHI Guard">{{NAME}}</svg></h1></header>
+  <p>Type on the left. The right side shows what an AI service would receive. This page is the real guard, running inside your browser.</p>
+  <p class="quiet">It asks the internet for nothing, and it tells your browser to refuse if it ever tried. Turn off your Wi-Fi and it still works. Please use made-up people anyway.</p>
+  <div class="two">
+    <section><h2 style="--c:var(--dim)"><label for="note">You type</label></h2><textarea id="note" spellcheck="false">{{NOTE}}</textarea></section>
+    <section><h2 style="--c:var(--gum)">The AI sees</h2><div class="sees" id="sees" aria-live="polite"></div></section>
+  </div>
+  <section class="list"><h2 style="--c:var(--sun)"><label for="list">Your patient list, one person per line</label></h2><textarea id="list" spellcheck="false">Maya Brightwell</textarea>
+    <div class="row"><button id="add" type="button">Theo checks in: add Theo to the list</button><span id="kept" class="quiet"></span></div></section>
+  <p>Now type a name that is not on the list. It stays readable, and the AI would get it. That is the honest limit: the list is what makes it work.</p>
+</main>
+<script>{{SCRIPT}}</script>
+</body>
+</html>
