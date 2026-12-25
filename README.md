@@ -104,3 +104,7 @@ Swapping details on your own computer and putting them back is not a new idea. [
 Found something it misses? That is the most useful thing you can send. [How to report it](CONTRIBUTING.md), with invented people only. For anything that should not be public, see [security](SECURITY.md).
 
 Apache-2.0. Everyone in the examples and tests is invented.
+
+---
+
+Want this for your whole office, connected to your practice software? That's what we're building at [Guident](https://guident.ai).
