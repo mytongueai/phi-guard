@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-gaZv2oL76tri8hqDhZgKasekrD3lgW7JI6DjU9u/4kw='; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-Qppx6vz6DVUH2EU8ET7dg7MQbKHP0jxBJ5cTUSOJeLo='; form-action 'none'; base-uri 'none'">
 <title>Try PHI Guard</title>
 <style>
   :root { --ground: #0e2a33; --panel: #15404c; --line: #2f6270; --bone: #f7f1e3; --dim: #a9c6ca; --gum: #ff8fb3; --mint: #7fe3c4; --sun: #ffd166; --sky: #8ec9ff; --lilac: #cdb8ff; --ink: #0b2027; }
@@ -346,6 +346,73 @@ const SMALL = new Set(
 );
 // On the everyday list because of a town, a trade or a brand, but in small letters nearly always a person.
 const PERSON = new Set('taylor tyler jordan carter parker spencer jack miller turner mason carol abbott dean'.split(' '));
+// Words, but rare ones in office notes. For somebody on today's schedule these are hidden in small letters too.
+const RARE = new Set(
+  `joy brandy amber ruby ivy lily daisy iris olive violet viola autumn dawn eve faith destiny harmony melody angel trinity prudence piper robin reed sky
+  sterling hazel ginger misty sierra fern garland gentry hunter savage moody bishop pope knight shepherd potter sawyer weaver fisher farmer butler baker
+  gardener fox wolf swan crane drake finch lamb pike marsh forest frost valentine jolly earnest christian crystal pearl sandy sunny snow lakes rivers
+  minnie rusty dusty rocky lance pierce fowler rook rector usher stocker stoker stoner partridge garden fountain mantle
+  gene drew frank penny patty grace dean jack skip buddy taylor jordan parker carter mason buster spencer
+  yang wheeler cotton cruse champagne parks wood bird worthy noble friend brooks lake deer ham booker trout leger elder pagan stamper pitcher singer
+  plummer hunt lent brow horn crowder peck pry gall sun fay haven baron leach coward pond weed fuller ling dow burrow clay cooper cook mason turner carpenter`.split(/\s+/),
+);
+// An everyday name in small letters ("will", "may", "bill") means the patient when the words around it speak of a person.
+const ORDINARY_BEFORE = /^(?:the|a|an|this|that|these|those|his|her|their|my|our|your|no|any|each|every|of|by|per|new|old|last|we|you|i|it|he|she|they|who|which|what|please|to|not|never|also|always|then|there|one|two|big|small|first|next|same|full|total)$/;
+const PERSON_BEFORE = /^(?:ask|tell|remind|thank|hi|hey|hello|dear|told|asked|called|texted|emailed|saw|named|meet|remember)$/;
+const MR_OR_MS = /^(?:mr|mrs|ms|miss|mx)$/;
+const MAYBE_BEFORE = /^(?:call|text|email|patient|pt|mom|dad|mother|father|son|daughter|wife|husband|brother|sister|for|from|with|gave|have|had|let|its|like)$/; // "text will about it", but "text will follow"
+// Everyday words that are first names. The rest ("cash", "crown", "current") are only ever surnames, and need more to go on.
+const FIRST = /^(?:ma|will|may|mark|bill|grace|joy|hope|frank|drew|patty|pat|penny|gene|dean|rob|sue|art|guy|ray|don|jack|chase|grant|april|june|august|max|rose|skip|buck|buddy|rich|chuck|wade|miles|page|jade|taylor|jordan|parker|carter|mason|cole|clay|dale|glen|heath|ward|earl|duke|king|major|dot|bea|kay|fay|ally|carol|sandy|winter|summer)$/;
+// The same words when they are not a name: "grace period", "drew blood", "cotton roll".
+const NOT_A_NAME = /^(?:grace period|drew (?:blood|a|an|the|it|up|out|labs|attention)|frank (?:discussion|talk|conversation|pus|exposure|bleeding|caries|decay)|gene (?:therapy|test|testing|panel)|cotton (?:rolls?|pellets?|swabs?|balls?|tips?|pliers|forceps)|(?:wood|parks|lake|bird|horn|sun|weed|clay|garden|forest) (?:sticks?|points?|wedges?|and|or|exposure|damage|use|street|st|ave|dr)|skip (?:the|this|that|it|to|a|lunch|if)|cook (?:the|it|dinner)|hunt (?:for|down)|pry (?:it|the|open)|penny (?:for|wise)|jack (?:of|up))\b/;
+const NAME_FIELD = /(?:name|patient|pt|guarantor|subscriber|insured|contact|first|last|surname|filed_under|filed under|member)["'\u2019]?\s*(?:=|:|=>|==)\s*\\?["']?$/i;
+const FUNCTION_WORD = /^(?:her|him|his|he|she|they|them|you|me|us|we|it|my|our|your|the|an?|that|this|who|what|when|so|do|go|see|say|just|few)$/;
+const PERSON_AFTER = /^(?:called|calls|wants|wanted|needs|needed|says|said|asked|asks|owes|cancelled|canceled|arrived|missed|texted|emailed|signed|thinks|hates|likes|cant|wont|didnt|doesnt|would|wouldnt|rescheduled|tolerated|presented|presents|reports|reported|states|stated|declined|refused|agreed|signs|can|cannot|pays|prefers|gonna|aware|asking)$/;
+const MAYBE_AFTER = /^(?:is|was|has|had|came|comes|paid|left|got|gets|isnt|wasnt|hasnt)$/;
+const MODAL = /^(?:will|may)$/;
+const AFTER_MODAL = /^(?:to|about|at|re|and|or|his|her|that|if|when|back|for|on|in|we|i|you|he|she|they|the|a|today|tomorrow|tonight|again|asap|now|pls|please|thx|thanks|before|after|with|from|resubmit|pull|sign|come|bring)$/;
+const A_BILL = /^['\u2019]?s?\s+(?:(?:is|was|has|had|been|got|not|never|already|still|now|just)\s+){0,3}(?:due|sent|paid(?!\s+(?:his|her|their|the|my))|unpaid|from|for|wrong|high|too|ready|overdue|past|mailed|submitted|processed|denied|total|amount|of|to|by|went|goes)\b/;
+const MONTH_LIST = /(?:january|february|march|april|may|june|july|august|september|october|november|december)/;
+const NEXT_TO_MONTH = new RegExp('^\\s*,\\s*' + MONTH_LIST.source + '\\b'),
+  AFTER_MONTH = new RegExp('\\b' + MONTH_LIST.source + '\\s*,\\s*$');
+const SQL = /\b(?:select|insert|update|group by|order by)\b[^\n;]*$/i;
+const PERSON_LINE = /(?:^|[\n\r"'`>|:;,(\u2013\u2014~]|\\[nrt])[ \t]*$/;
+const PERSON_LINE_END = /^[ \t]*(?:$|[\n\r"'`<|;,)?!.\u2013\u2014]|\\[nrt])/;
+const CLAUSE = /^(?:if|when|because|since|but|so|and|after|before|until|while|today|now|say|says|think|hope|sorry|ok|did|does|is|was|can|could)$/;
+function speaksOfAPerson(text, ws, k, end, rare) {
+  const w = ws[k].w,
+    at = ws[k].at,
+    first = rare || FIRST.test(w);
+  // An "x" marks text that goes on, so a long run of spaces is not taken for the start or the end of a line.
+  const before = (at > 12 ? 'x' : '') + text.slice(Math.max(0, at - 12), at),
+    after = text.slice(end, end + 12) + (end + 12 < text.length ? 'x' : '');
+  // The word before, unless a sentence ended there. "Mr. Cash" is one sentence.
+  const gap = ws[k - 1] ? text.slice(ws[k - 1].end, at) : '',
+    b = gap === ' ' || (/^\. ?$/.test(gap) && MR_OR_MS.test(ws[k - 1].w)) ? ws[k - 1].w : '',
+    a = ws[k + 1] && text.slice(end, ws[k + 1].at) === ' ' ? ws[k + 1].w : '';
+  if (b && MR_OR_MS.test(b)) return true;
+  if (FUNCTION_WORD.test(w)) return false;
+  if (ws[k + 1] && /^[ \t]+$/.test(text.slice(end, ws[k + 1].at)) && NOT_A_NAME.test(w + ' ' + ws[k + 1].w)) return false;
+  if (NAME_FIELD.test(text.slice(Math.max(0, at - 30), at)) && /^\s*(?:\\?["']|[,;)|}\n\r]|$)/.test(text.slice(end, end + 3))) return true;
+  if (w === 'bill' && A_BILL.test(text.slice(end, end + 60))) return false;
+  if (b === 'like' && /\bsounds like $/.test(text.slice(Math.max(0, at - 14), at))) return true;
+  if (/^['\u2019]s\b/.test(after)) return first || !b || !ORDINARY_BEFORE.test(b);
+  if (b === 'for' && /\bask(?:ed|ing)? for $/.test(text.slice(Math.max(0, at - 11), at))) return true;
+  if (b && PERSON_BEFORE.test(b)) return true;
+  if (b && !first && /^(?:call|text|email|for|under|from)$/.test(b) && a && /^(?:in|at|about|back|asking|re|today|tomorrow|tonight|asap)$/.test(a)) return true;
+  if (b && first && MAYBE_BEFORE.test(b)) {
+    if (w === 'may' && /^(?:for|from|have|had|its|like|with)$/.test(b)) return !!a && /^(?:resubmit|pull|call|come|sign|bring)$/.test(a);
+    return !MODAL.test(w) || !a || AFTER_MODAL.test(a) || PERSON_AFTER.test(a) || MAYBE_AFTER.test(a);
+  }
+  // alone in a field, on a line or between commas
+  if (first && PERSON_LINE.test(before) && PERSON_LINE_END.test(after))
+    return !/^["']\s*:/.test(after) && !SQL.test(text.slice(Math.max(0, at - 200), at)) && !(MONTH_LIST.test(w) && (NEXT_TO_MONTH.test(text.slice(end, end + 16)) || AFTER_MONTH.test(text.slice(Math.max(0, at - 16), at))));
+  if (a && (PERSON_AFTER.test(a) || (first && MAYBE_AFTER.test(a))) && (!b || CLAUSE.test(b))) return true;
+  if (b && ORDINARY_BEFORE.test(b)) return false;
+  if (rare) return true;
+  return first && b === 'is' && /^[ \t]*(?:$|[\n\r.!?,])/.test(after); // "next in line is joy"
+}
+const TOLL_FREE = /^1?8(?:00|33|44|55|66|77|88)/; // a company, not a patient, unless it is on the list
 const NOT_PLURAL = /^(?:this|his|its|was|has|is|as|us|yes|does|goes|gas|bus|plus|thus|dies|ties|lies)$/; // "this" is not two people named Thi
 const NEAR = 100; // how close, in characters, two halves of a name must stand to count as one person
 // Two letters are a name only when written like one: Li, not LI or li, and not the start of an ordinary sentence.
@@ -444,7 +511,7 @@ function createMasker(roster) {
       if (p.strict.has(key) || (seq.length === 1 && (key.length < 2 || key === p.middle))) continue;
       p.strict.add(key);
       learnt++;
-      push(halves, seq[0], { seq, p, strict: true, small: seq.some((w) => w.length > 1 && !TWO.test(w) && !SMALL.has(w) && (!EVERYDAY.has(w) || PERSON.has(w))) });
+      push(halves, seq[0], { seq, p, strict: true, small: seq.some((w) => w.length > 1 && !TWO.test(w) && (PERSON.has(w) || (!SMALL.has(w) && !EVERYDAY.has(w)))), rare: seq.some((w) => RARE.has(w)) });
     }
   };
   const load = () => {
@@ -605,14 +672,15 @@ function createMasker(roster) {
         if (!best || end > best.end || (end === best.end && seen > best.seen)) best = { p, end, seen };
       };
       const w = [t.w, ...(t.w.endsWith('s') ? [t.w.slice(0, -1)] : []), ...(t.w.endsWith('es') ? [t.w.slice(0, -2)] : [])];
-      const fits = (h) => t.up || h.small;
+      const fits = (h, end) => t.up || h.small || (h.strict && (t.w.length > 2 || /^(?:ma|ha|pa)$/.test(t.w)) && speaksOfAPerson(text, ws, k, end, h.rare));
       if (halves.size) {
         for (const x of w) {
           for (const h of halves.get(x) || NONE) {
-            if (h.quiet || !fits(h)) continue;
+            if (h.quiet) continue;
             const end = endOf(text, ws, k, h.seq);
             if (
               !end ||
+              !fits(h, end) ||
               (!h.strict && /^-\p{Lu}/u.test(text.slice(end, end + 2))) ||
               (h.seq[0].length === 2 && h.seq.length === 1 && text.slice(t.at + 1, t.end) === text.slice(t.at + 1, t.end).toUpperCase())
             )
@@ -629,7 +697,7 @@ function createMasker(roster) {
       meet(t.at);
       // Ask again now that everybody named before this word has been counted.
       const seen = (p) => (p.seen > opened ? p.seen : 0);
-      for (const x of w) for (const h of halves.get(x) || NONE) if ((fits(h) || h.quiet) && endOf(text, ws, k, h.seq) === best.end && seen(h.p) > seen(best.p)) best.p = h.p;
+      for (const x of w) for (const h of halves.get(x) || NONE) if ((h.quiet || fits(h, best.end)) && endOf(text, ws, k, h.seq) === best.end && seen(h.p) > seen(best.p)) best.p = h.p;
       if (spanOfName(best.p, t.at, best.end, text, take)) best.p.seen = ++clock;
       else for (const [end, p] of [...ends].sort((x, y) => y[0] - x[0])) if (end < best.end && spanOfName(p, t.at, end, text, take)) break;
     }
@@ -683,6 +751,21 @@ function createMasker(roster) {
     }
     const hasDigit = /\d/.test(text);
     const ws = known.list.length || (hasDigit && byWord.all.size) ? readWords(open) : NONE;
+    // A birth date with the month in letters goes before names: the April in "April 14, 1972" is not the patient April.
+    if (hasDigit && known.list.length) {
+      const early = (x, word) => {
+        if (!/[a-z]{3}/i.test(x[0]) || !take(x.index, x[0], 'DATE', null, () => learn('DATE', word, x[0]))) return;
+        // "Grace, May 26, 1948" for Grace May: the date has her last name, so her first name goes by itself.
+        const k = ws.findIndex((t) => t.at >= x.index),
+          m = ws[k],
+          prev = ws[k - 1];
+        if (!m || !prev || m.at > x.index + 6 || !/^[ ,.]{1,3}$/.test(text.slice(prev.end, m.at))) return;
+        const p = known.full.get(prev.w + ' ' + m.w) || known.full.get(m.w + ' ' + prev.w);
+        if (p) spanOfName(p, prev.at, prev.end, text, take);
+      };
+      for (const [kind, word, re] of RULES) if (kind === 'DATE') for (const x of open.matchAll(re)) early(x, word);
+      if (births.size) for (const x of open.matchAll(ANY_DATE)) if (readDates(x[0]).some((d) => births.has(d))) early(x, 'date');
+    }
     if (known.list.length) {
       splitNames(text, ws, take, fullNames(text, ws, take));
       namedAlready(text, ws, take, o.own);
@@ -692,7 +775,8 @@ function createMasker(roster) {
       const whole = { index: 0, 0: text };
       if (o.key && DATE_KEY.test(o.key) && DATE_ALL.test(text)) value('DATE', 'date')(whole);
       if (o.key && SSN_KEY.test(o.key) && SSN_ALL.test(text)) value('SSN', 'ssn')(whole);
-      for (const [kind, word, re] of RULES) for (const x of open.matchAll(re)) value(kind, word)(x);
+      for (const [kind, word, re] of RULES)
+        for (const x of open.matchAll(re)) if (kind !== 'PHONE' || !TOLL_FREE.test(digitsOf(x[0])) || phones.has(digitsOf(x[0]).slice(-10))) value(kind, word)(x);
       if (o.key && ID_KEY.test(o.key) && ID_ALL.test(text)) value('ID', 'id')(whole);
       if (phones.size) for (const x of open.matchAll(ANY_PHONE)) if (phones.has(digitsOf(x[0]))) value('PHONE', 'phone')(x);
       if (ssns.size) for (const x of open.matchAll(ANY_SSN)) if (ssns.has(digitsOf(x[0]))) value('SSN', 'ssn')(x);

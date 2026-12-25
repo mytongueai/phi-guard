@@ -52,7 +52,7 @@ Most privacy filters look at a word and guess whether it is a person. A dental o
 <img src="art/results.svg" alt="Bar chart of the results in the table below." width="100%">
 
 <!-- results -->
-160 sentences written by a separate AI model that was not shown the code, filled in three times each with invented patients. Nobody opened them until the guard was finished. Six fixes from a separate review came after that, and the numbers did not change. December 2026.
+160 sentences written by a separate AI model that was not shown the code, filled in three times each with invented patients. Nobody opened them until the guard was finished. Six fixes from a separate review came after that, and the numbers did not change. December 2026, version 0.2.0. Later versions are not in this table yet.
 
 **Everybody gets the same patient list and the same schedule.** The other three do not read either one by themselves, so we handed them the names and numbers.
 
@@ -88,7 +88,7 @@ The schedule matters. For a patient who is not coming in today, PHI Guard hides 
 Please read this part before you trust it.
 
 - **Anyone who is not on your list.** A spouse, a neighbor, a patient you have not added yet.
-- **A first or last name alone**, unless that person is on today's schedule or was already named in full in the chat. Even then, a name that is also an everyday word gets through when it is typed in small letters: "joy is here".
+- **A first or last name alone**, unless that person is on today's schedule or was already named in full in the chat. Even then, a name that is also an everyday word can get through when it is typed in small letters. The guard goes by the words around it: "text will about his crown" is hidden, "the story is" may not be a patient named Story.
 - **Street addresses and email addresses.**
 - **Anything inside a picture, an X-ray, a PDF or a Word file.**
 - **A listed name with a typo in it.**
