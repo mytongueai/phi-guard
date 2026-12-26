@@ -1,19 +1,22 @@
-// node bench/run.mjs [bench/cases/fresh-set.jsonl] [--write] [--save] [--others bench/out/others.jsonl]
+// node bench/run.mjs [bench/cases/december-set.jsonl] [--helper ~/.phi-guard/helper] [--write] [--save] [--others bench/out/others.jsonl]
 // Counts how many planted details each tool hides completely, and how many ordinary things it hides by mistake. Invented people only.
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { office, fill, csv, rng } from './fill.mjs';
 const need = createRequire(import.meta.url),
   { createMasker } = need('../mask.js'),
   { peopleFromCsv } = need('../list.js');
 const HERE = new URL('.', import.meta.url).pathname,
-  args = process.argv.slice(2),
+  args = isMainThread ? process.argv.slice(2) : workerData.args,
   oi = args.indexOf('--others'),
   others = oi >= 0 ? args.splice(oi, 2)[1] : null;
+const hi = args.indexOf('--helper'),
+  helperDir = hi >= 0 ? path.resolve(args.splice(hi, 2)[1]) : null;
 const si = args.indexOf('--save'),
   save = si >= 0 && args.splice(si, 1).length > 0;
-const file = args.find((a) => !a.startsWith('--')) || path.join(HERE, 'cases/fresh-set.jsonl'),
+const file = args.find((a) => !a.startsWith('--')) || path.join(HERE, 'cases/december-set.jsonl'),
   OUT = path.join(HERE, 'out');
 fs.mkdirSync(OUT, { recursive: true });
 const people = office(1224),
@@ -28,7 +31,7 @@ const people = office(1224),
     3,
   ),
   list = (p) => ({ people: peopleFromCsv(csv(p)) });
-const TOK = /\[\[(?:Patient|phone|ssn|date|id|text)-\d+(?:\.\d+)?\]\]/g;
+const TOK = /\[\[(?:Patient|Person|phone|ssn|date|id|text)-\d+(?:\.\d+)?\]\]/g;
 // A day sheet of 40 patients: the ones in the text and others picked at random.
 const pick = rng(5),
   daySheet = (c) => [...c.who, ...Array.from({ length: Math.max(0, 40 - c.who.length) }, () => people[Math.floor(pick() * people.length)])];
@@ -41,11 +44,20 @@ if (args.includes('--write')) {
   process.exit(0);
 }
 // Which characters of the original were hidden: the output is walked and every stand-in is put back by the guard itself.
-function ours(roster, withDay) {
+let saw = new Map();
+if (helperDir && isMainThread) {
+  const h = await need('../helper.js').openHelper(helperDir);
+  for (const c of cases) saw.set(c.id, await h.find(c.text));
+}
+if (!isMainThread) saw = workerData.saw;
+// Every text gets a guard of its own, so the texts can be shared out: each worker takes every fifth one.
+const SHARES = 5,
+  mine = isMainThread ? [] : cases.filter((c, i) => i % SHARES === workerData.share);
+function ours(roster, withDay, helped) {
   return new Map(
-    cases.map((c) => {
+    mine.map((c) => {
       const m = createMasker(withDay ? { people: [...roster.people, ...list(c.day).people.map((p) => ({ ...p, today: true }))] } : roster),
-        out = m.mask(c.text, {}),
+        out = (helped && m.expect(new Map([[c.text, saw.get(c.id)]])), m.mask(c.text, {})),
         spans = [];
       let at = 0,
         o = 0;
@@ -61,12 +73,37 @@ function ours(roster, withDay) {
     }),
   );
 }
-const tools = {
-  "PHI Guard, live list and today's schedule": ours(list(people), true),
-  'PHI Guard, live list': ours(list(people)),
-  "PHI Guard, this morning's list": ours(list(people.filter((p) => !p.isNew))),
-  'PHI Guard, no list': ours(undefined),
+const ARMS = {
+  "PHI Guard, live list and today's schedule": () => ours(list(people), true),
+  'PHI Guard, live list': () => ours(list(people)),
+  "PHI Guard, this morning's list": () => ours(list(people.filter((p) => !p.isNew))),
+  'PHI Guard, no list': () => ours(undefined),
 };
+if (helperDir) {
+  ARMS["PHI Guard + helper, live list and today's schedule"] = () => ours(list(people), true, true);
+  ARMS['PHI Guard + helper, live list'] = () => ours(list(people), false, true);
+  ARMS['PHI Guard + helper, no list'] = () => ours(undefined, false, true);
+}
+if (!isMainThread) {
+  parentPort.postMessage(Object.entries(ARMS).map(([n, run]) => [n, run()]));
+  process.exit(0);
+}
+const tools = Object.fromEntries(Object.keys(ARMS).map((n) => [n, new Map()]));
+await Promise.all(
+  Array.from(
+    { length: SHARES },
+    (_, share) =>
+      new Promise((done, fail) => {
+        const w = new Worker(new URL(import.meta.url), { workerData: { args: process.argv.slice(2), saw, share } });
+        w.on('message', (part) => {
+          for (const [n, hits] of part) for (const [id, spans] of hits) tools[n].set(id, spans);
+          done();
+        });
+        w.on('error', fail);
+        w.on('exit', () => fail(new Error('a worker stopped early')));
+      }),
+  ),
+);
 // What the other tools hid, one line for each tool and text: {tool, id, spans}
 if (others)
   for (const l of fs.readFileSync(others, 'utf8').trim().split('\n')) {

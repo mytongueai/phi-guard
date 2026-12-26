@@ -7,6 +7,8 @@ const fs = require('fs'),
 const { spawn } = require('child_process');
 const { createChatGateway } = require('./proxy.js');
 const { createMasker } = require('./mask.js');
+const { openHelper, addHelper } = require('./helper.js');
+const HELPER_HOME = () => path.join(os.homedir(), '.phi-guard', 'helper');
 const { readList, watchList } = require('./list.js');
 
 const HELP = `PHI Guard keeps the patients on your list out of your AI chats.
@@ -14,6 +16,8 @@ const HELP = `PHI Guard keeps the patients on your list out of your AI chats.
   phi-guard demo                          see it work on an invented note (sends nothing)
   phi-guard check note.txt                show a file the way the AI would see it (sends nothing)
   phi-guard claude                        open Claude Code with the guard in between
+  phi-guard helper add                    get the helper: a small AI model on this computer that spots people
+                                          who are not on your list (--no-helper leaves it out)
   phi-guard serve --upstream <address>    run only the guard, for another tool
 
   --list patients.csv    your patient list: a spreadsheet export with first and last names.
@@ -52,7 +56,7 @@ function openList(args) {
   if (!people) throw new Stop('nobody could be read from the patient list. It needs a first and a last name for each person.');
   if (list.asked) {
     const has = listed.has(),
-      names = (yes) => KINDS.filter(([k]) => k !== 'Patient' && has.has(k) === yes).map((k) => k[2]);
+      names = (yes) => KINDS.filter(([k]) => k !== 'Patient' && k !== 'Person' && has.has(k) === yes).map((k) => k[2]);
     say(
       'PHI Guard read ' +
         people +
@@ -75,10 +79,12 @@ const unnamed = (n) =>
   ' no usable first and last name, so ' +
   (n === 1 ? 'that name is' : 'those names are') +
   ' NOT covered.';
+const NO_LIST_BUT_HELPER = 'No patient list. The helper looks for people by itself, and it misses some. Add your list with --list patients.csv';
 const NO_LIST =
   'No patient list. Names will NOT be hidden; phone numbers, Social Security numbers, labeled birth dates and labeled ID numbers will be. Add one with --list patients.csv';
 const KINDS = [
   ['Patient', 'name', 'names'],
+  ['Person', 'other person', 'other people'],
   ['phone', 'phone number', 'phone numbers'],
   ['date', 'birth date', 'birth dates'],
   ['ssn', 'Social Security number', 'Social Security numbers'],
@@ -123,6 +129,29 @@ function claudeAddress() {
       );
   return all.ANTHROPIC_BASE_URL || 'https://api.anthropic.com';
 }
+// The helper is used when it is there. It is never needed: without it the list works as always.
+async function helperFrom(args) {
+  const no = args.indexOf('--no-helper');
+  if (no >= 0) args.splice(no, 1);
+  const asked = takeOption(args, '--helper') || process.env.PHI_GUARD_HELPER,
+    dir = asked ? path.resolve(asked) : HELPER_HOME();
+  if (no >= 0 || (!asked && !fs.existsSync(path.join(dir, 'ready')))) return undefined;
+  try {
+    return await openHelper(dir);
+  } catch (e) {
+    say('PHI Guard: the helper could not be opened, so people who are not on your list are NOT covered. Try: phi-guard helper add');
+  }
+}
+async function helper(args) {
+  if (args[0] !== 'add') throw new Stop('type phi-guard helper add to download the helper.');
+  say('PHI Guard: getting the helper. About 200 MB to download and 400 MB on disk, once. Nothing about your patients is sent.');
+  try {
+    await addHelper(HELPER_HOME(), say);
+  } catch (e) {
+    throw new Stop('the helper could not be added: ' + e.message);
+  }
+  say('PHI Guard: the helper is ready. It runs on this computer from the next chat on.');
+}
 function receipt(g, list) {
   const s = g.stats,
     kept = tally(g.masker.kept()),
@@ -133,7 +162,8 @@ function receipt(g, list) {
       '  ' + s.requests + (s.requests === 1 ? ' request' : ' requests') + ' went through the guard',
       '  stayed on this computer: ' + (kept || 'nothing was found to hide'),
     );
-    if (s.unread) lines.push('  Warning: ' + s.unread + ' could not be read and went out unchanged');
+    if (s.unhelped) lines.push('  Warning: the helper stopped working in ' + s.unhelped + (s.unhelped === 1 ? ' request' : ' requests') + ', so people not on your list may have gone out');
+    if (s.unread) lines.push('  Warning: ' + s.unread + ' could not be read and ' + (s.unread === 1 ? 'was' : 'were') + ' stopped here. Nothing in ' + (s.unread === 1 ? 'it' : 'them') + ' was sent');
   }
   lines.push(
     list
@@ -143,23 +173,24 @@ function receipt(g, list) {
           (s.updates ? ', updated ' + s.updates + (s.updates === 1 ? ' time' : ' times') + ' while you worked' : '') +
           (list.ok ? '' : '. Warning: the newest copy could not be read, so an older one was used') +
           (g.masker.skipped() ? '\n  Warning: ' + unnamed(g.masker.skipped()) : '')
-      : '  ' + NO_LIST,
+      : '  ' + (g.helped ? NO_LIST_BUT_HELPER : NO_LIST),
   );
   return lines.join('\n');
 }
 async function claude(args) {
-  const list = openList(args);
+  const list = openList(args),
+    ai = await helperFrom(args);
   if (args.some((a) => a === '--settings' || a.startsWith('--settings=')))
     throw new Stop("--settings would replace the guard's own settings, so it cannot be used here.");
   const away = args.map((a) => a.split('=')[0]).find((a) => /^--(?:cloud|environment|remote-control|bg|background)$/.test(a));
   if (away)
     throw new Stop(away + ' would run or show the chat somewhere the guard is not, or keep it going after the guard has closed. Nothing was opened.');
-  const g = createChatGateway({ upstream: claudeAddress(), list, recordFile: takeOption(args, '--record') });
+  const g = createChatGateway({ upstream: claudeAddress(), list, helper: ai, say, recordFile: takeOption(args, '--record') });
   await new Promise((ok, no) => {
     g.server.on('error', no);
     g.listen(0, ok);
   });
-  if (!list) say('PHI Guard: ' + NO_LIST);
+  if (!list) say('PHI Guard: ' + (ai ? NO_LIST_BUT_HELPER : NO_LIST));
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'phi-guard-')),
     file = path.join(dir, 'settings.json'),
     tidy = () => fs.rmSync(dir, { recursive: true, force: true });
@@ -185,21 +216,23 @@ async function claude(args) {
   say(receipt(g, list));
   process.exit(code);
 }
-function serve(args) {
+async function serve(args) {
   const upstream = takeOption(args, '--upstream'),
     port = Number(takeOption(args, '--port') || 8787),
-    list = openList(args);
+    list = openList(args),
+    ai = await helperFrom(args);
   if (!upstream) throw new Stop('serve needs --upstream and the address of the AI service, for example --upstream https://api.anthropic.com');
-  const g = createChatGateway({ upstream, list, recordFile: takeOption(args, '--record'), tag: takeOption(args, '--tag') });
-  if (!list) say('PHI Guard: ' + NO_LIST);
+  const g = createChatGateway({ upstream, list, helper: ai, say, recordFile: takeOption(args, '--record'), tag: takeOption(args, '--tag') });
+  if (!list) say('PHI Guard: ' + (ai ? NO_LIST_BUT_HELPER : NO_LIST));
   g.server.on('error', (e) => {
     say('phi-guard: ' + (e.code === 'EADDRINUSE' ? 'port ' + port + ' is already in use. Pick another with --port.' : 'the guard could not start.'));
     process.exit(1);
   });
   g.listen(port, () => console.log('PHI Guard is on 127.0.0.1:' + g.server.address().port + ' -> ' + upstream));
 }
-function check(args) {
+async function check(args) {
   const list = openList(args),
+    ai = await helperFrom(args),
     file = args[0];
   if (!file) throw new Stop('check needs a file: phi-guard check note.txt (or - to read what you pipe in)');
   let text;
@@ -211,11 +244,12 @@ function check(args) {
   if (text.includes('\u0000'))
     throw new Stop('that is not a plain text file. PHI Guard reads text; it does not look inside pictures, PDFs or Word files.');
   const m = createMasker(list && list.first);
+  if (ai) m.expect(new Map([[text, await ai.find(text)]]));
   process.stdout.write(m.mask(text, {}).replace(/\n?$/, '\n'));
   const kept = tally(m.kept());
   say(
     (kept ? 'Would stay on this computer: ' + kept + '.' : 'Nothing was found to hide. That does not prove there is nothing there.') +
-      (list ? '' : '\n' + NO_LIST),
+      (list ? '' : '\n' + (ai ? NO_LIST_BUT_HELPER : NO_LIST)),
   );
 }
 async function main(argv) {
@@ -223,6 +257,7 @@ async function main(argv) {
   if (cmd === 'claude') return claude(args);
   if (cmd === 'serve') return serve(args);
   if (cmd === 'check') return check(args);
+  if (cmd === 'helper') return helper(args);
   if (cmd === 'demo') return require('./demo.js').play(process.stdout);
   if (cmd === undefined || /^(?:help|--help|-h)$/.test(cmd)) return console.log(HELP);
   if (/^(?:version|--version|-v)$/.test(cmd)) return console.log(require('./package.json').version);

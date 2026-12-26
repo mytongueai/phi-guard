@@ -59,7 +59,7 @@ export function results(rows, note) {
 }
 // The scoreboard, from bench/results.json: every tool with the same list and schedule. It shows the row where another tool does better too.
 export function scoreboard(R) {
-  const T = R.tools, who = [['PHI Guard', "PHI Guard, live list and today's schedule"], ['OpenAI', 'OpenAI Privacy Filter, same list and schedule'], ['OpenMed', 'OpenMed, same list and schedule'], ['Presidio', 'Presidio, same list and schedule']], bars = (k) => who.map(([n, t]) => [n, T[t][k]]);
+  const T = R.tools, who = [['PHI Guard', "PHI Guard, live list and today's schedule"], ['PHI Guard + helper', "PHI Guard + helper, live list and today's schedule"], ['OpenAI', 'OpenAI Privacy Filter, same list and schedule'], ['OpenMed', 'OpenMed, same list and schedule'], ['Presidio', 'Presidio, same list and schedule']], bars = (k) => who.map(([n, t]) => [n, T[t][k]]);
   const rows = [{ name: 'Full names hidden', better: 'more is better', bars: bars('full name') }, { name: 'First or last name alone', better: 'more is better', bars: bars('one name alone') }, { name: 'Hidden by mistake', better: 'less is better', bars: bars('hidden by mistake') }];
   return results(rows, { title: `${R.texts} invented texts. Same list and schedule for all`, foot: 'December 2026. Run it yourself: npm run bench', alt: 'Bar chart. ' + rows.map((r) => r.name + ': ' + r.bars.map(([n, v]) => `${n} ${v}%`).join(', ')).join('. ') + '.' });
 }

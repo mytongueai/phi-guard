@@ -1,10 +1,11 @@
 // The local go-between: it sits on this computer between the AI tool and the AI service. Requests leave with stand-ins, replies come back with the real details.
-// It never refuses a request. The record file gets counts by kind, never a value.
+// A request it cannot read stops here and is never sent on. The record file gets counts by kind, never a value.
 'use strict';
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
 const zlib = require('zlib');
+const crypto = require('crypto');
 const { createMasker } = require('./mask.js');
 
 const PARTIAL_TAIL = /\[(?:\[(?:[A-Za-z]{1,7}(?:-(?:\d{1,9}(?:\.\d{0,6})?\]?)?)?)?)?$/; // the start of something that may still become a stand-in
@@ -43,10 +44,11 @@ const SKIP_KEYS = new Set([
   'url',
 ]);
 const PRIVATE = (v) => v.type === 'thinking' || v.type === 'redacted_thinking' || v.type === 'reasoning';
+// ctx.tool: the AI tool's own instructions. Listed patients are hidden there; a word the helper took for a name is not.
 // ctx.own: inside the model's own earlier turn. ctx.free: inside a tool call's input, where every field and key is ordinary text. ctx.keep: a web lookup, whose stand-ins were never put back.
 function maskBody(v, m, counts, depth, ctx) {
   const c = ctx || {};
-  if (depth > MAX_DEPTH) return v;
+  if (depth > MAX_DEPTH) throw new Error('nested too deep to read');
   if (typeof v === 'string') return m.mask(v, counts, c);
   if (Array.isArray(v)) {
     for (let i = 0; i < v.length; i++) v[i] = maskBody(v[i], m, counts, depth + 1, c);
@@ -70,7 +72,7 @@ function maskBody(v, m, counts, depth, ctx) {
   for (const k of Object.keys(v)) {
     if (k === 'input' && /tool_use$/.test(v.type || '')) v[k] = maskBody(v[k], m, counts, depth + 1, call);
     else if (k === 'arguments' && typeof v[k] === 'string') v[k] = maskArguments(v[k], m, counts, depth + 1, call);
-    else if (!SKIP_KEYS.has(k) && !(k === 'data' && v.type !== 'text')) v[k] = maskBody(v[k], m, counts, depth + 1, own ? { own } : {}); // `data` is a picture or a file unless its holder says it is text
+    else if (!SKIP_KEYS.has(k) && !(k === 'data' && v.type !== 'text')) v[k] = maskBody(v[k], m, counts, depth + 1, own ? { own } : c.tool || k === 'system' || k === 'instructions' || /^(?:system|developer)$/.test(v.role) ? { tool: true } : {}); // `data` is a picture or a file unless its holder says it is text
   }
   return v;
 }
@@ -106,6 +108,51 @@ function maskRequest(text, m, counts) {
       return JSON.stringify(out);
     }
   }
+}
+// The helper reads what people and tools wrote, not the AI tool's own instructions. Each text is read once: what was seen is kept under the text's fingerprint, so the text itself is not kept.
+const KEEP = 20000;
+const print = (t) => crypto.createHash('sha256').update(t).digest('base64');
+async function askHelper(text, now, helper, seen, alive) {
+  const body = parse(text),
+    todo = [];
+  delete body.system;
+  delete body.instructions;
+  for (const k of ['messages', 'input']) if (Array.isArray(body[k])) body[k] = body[k].filter((x) => !x || !/^(?:system|developer)$/.test(x.role));
+  const reader = {
+    hits: () => 0,
+    mask: (t) => {
+      if (typeof t === 'string' && !now.has(t) && /\p{L}{2}|\d{4}/u.test(t)) {
+        const key = print(t),
+          had = seen.get(key);
+        if (had) {
+          seen.delete(key); // put back at the end, so the oldest unused one is dropped first
+          seen.set(key, had);
+        } else todo.push([t, key]);
+        now.set(t, had);
+      }
+      return t;
+    },
+  };
+  maskBody(body, reader, {}, 0);
+  let broke = null;
+  try {
+    for (const [t, key] of todo) {
+      let saw;
+      try {
+        saw = await helper.find(t, alive);
+      } catch (e) {
+        broke = e; // this text only: the others are still read
+        continue;
+      }
+      if (!saw) return; // nobody is waiting any more
+      now.set(t, saw);
+      seen.set(key, saw);
+      if (seen.size > KEEP) seen.delete(seen.keys().next().value);
+    }
+  } finally {
+    for (const [k, v] of now) if (!v) now.delete(k);
+  }
+  if (broke) throw broke;
 }
 function restoreAll(v, m, depth) {
   if (depth > MAX_DEPTH) return v;
@@ -262,7 +309,8 @@ function createChatGateway(opts) {
     lib = up.protocol === 'https:' ? https : http;
   // opts.list.fresh() gives the patient list again if its file changed since the last request, otherwise nothing.
   const masker = createMasker(opts.list ? opts.list.first : opts.roster),
-    stats = { requests: 0, unread: 0, updates: 0 };
+    stats = { requests: 0, unread: 0, updates: 0, unhelped: 0 };
+  const seen = new Map();
   const refresh = () => {
     try {
       const r = opts.list && opts.list.fresh();
@@ -291,6 +339,11 @@ function createChatGateway(opts) {
       res.writeHead(403);
       return res.end();
     } // a web page cannot use this as a relay
+    if (req.headers.origin) {
+      req.resume();
+      res.writeHead(403);
+      return res.end();
+    } // only a browser says where a request comes from, and the guard is not for browsers
     if (req.method === 'GET' && String(req.url).split('?')[0] === '/phi/health') {
       req.resume();
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -305,7 +358,7 @@ function createChatGateway(opts) {
     }
     const chunks = [];
     req.on('data', (c) => chunks.push(c));
-    req.on('end', () => {
+    req.on('end', async () => {
       let out = Buffer.concat(chunks);
       const counts = {};
       let note = 'passed';
@@ -327,19 +380,33 @@ function createChatGateway(opts) {
             opened = true;
           }
         } catch (e) {
-          /* stays as received */
+          /* stays packed, so it is stopped below */
         }
       }
-      const isJson = opened && /^[{[]/.test(out.subarray(0, 4096).toString('utf8').trimStart()); // read by what it is, not by what its label says
       refresh();
       if (out.length && CHAT.test(req.url)) stats.requests++;
-      if (isJson && out.length) {
+      if (out.length) {
         try {
-          out = Buffer.from(maskRequest(out.toString('utf8').trimStart(), masker, counts));
+          if (!opened) throw new Error('packed in a way the guard cannot open');
+          const text = new TextDecoder('utf-8', { fatal: true }).decode(out).trimStart(); // read by what it is, not by what its label says
+          if (!/^[{[]/.test(text)) throw new Error('not JSON');
+          const saw = new Map(); // text -> what the helper saw in it
+          if (opts.helper && CHAT.test(req.url)) {
+            try {
+              await askHelper(text, saw, opts.helper, seen, () => !res.destroyed);
+              if (res.destroyed) return; // the chat gave up while the helper was reading
+            } catch (e) {
+              if (!stats.unhelped++ && opts.say) opts.say('PHI Guard: the helper could not read something, so people who are not on your list may NOT be covered. The list still is.');
+            }
+          }
+          masker.expect(saw); // set and used in one go, so two chats at once never mix
+          out = Buffer.from(maskRequest(text, masker, counts));
           note = 'masked';
         } catch (e) {
-          note = 'unread';
           stats.unread++;
+          record({ status: 400, sent: 'stopped' });
+          res.writeHead(400, { 'content-type': 'application/json' });
+          return res.end(JSON.stringify({ type: 'error', error: { type: 'phi_gateway', message: 'PHI Guard could not read this request, so it was stopped on this computer. Nothing in it was sent.' } }));
         }
       }
       const h = {};
@@ -358,6 +425,13 @@ function createChatGateway(opts) {
           headers: h,
         },
         (ures) => {
+          if (ures.statusCode >= 300 && ures.statusCode < 400 && ures.headers.location) {
+            // following it would send the chat again, straight past the guard
+            ures.resume();
+            record({ status: 502, sent: note, masks: counts });
+            res.writeHead(502, { 'content-type': 'application/json' });
+            return res.end(JSON.stringify({ type: 'error', error: { type: 'phi_gateway', message: 'PHI Guard: the AI service pointed to another address, so the guard stopped there.' } }));
+          }
           const type = String(ures.headers['content-type'] || '');
           const rh = {};
           for (const k of Object.keys(ures.headers))
@@ -461,6 +535,6 @@ function createChatGateway(opts) {
       ureq.end(out);
     });
   });
-  return { server, masker, stats, listen: (port, cb) => server.listen(port || 0, '127.0.0.1', cb), close: (cb) => server.close(cb) };
+  return { server, masker, stats, helped: !!opts.helper, listen: (port, cb) => server.listen(port || 0, '127.0.0.1', cb), close: (cb) => server.close(cb) };
 }
 module.exports = { createChatGateway, maskRequest, maskBody, restoreAll, streamRestorer };

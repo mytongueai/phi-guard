@@ -24,8 +24,8 @@ Use made-up people. It is a demonstration, not a place for your real list.
 
 | It covers | It does not cover |
 |---|---|
-| First and last names on your list, however they are typed: capitals, accents, "Last, First" | Anyone who is not on your list: a spouse, a neighbor, a new patient you have not added |
-| A first name alone, for patients on today's schedule, even May or Grace (with a capital) | A first name alone for everybody else, until you have typed the full name once |
+| First and last names on your list, however they are typed: capitals, accents, "Last, First" | Anyone who is not on your list: a spouse, a neighbor, a new patient you have not added. An add-on called the helper finds most of them |
+| A first or last name alone. For patients on today's schedule, even May or Grace (with a capital) | May, Grace, Baker and other everyday words, for patients who are not coming in today, until you have typed the full name once |
 | Phone numbers and Social Security numbers | Street addresses and email addresses |
 | Birth dates: any on your list, others when "DOB" or "born" is next to them | A story that gives someone away without a name |
 | Member and chart numbers: any on your list, others when the word is next to them | X-rays, photos, PDFs, Word files |
@@ -38,10 +38,11 @@ If someone does use Claude Code, setup is about ten minutes for whoever looks af
 
 1. Export your patient list to a spreadsheet file (CSV) with a column for last name and one for first name. Phone, birth date, chart number and member ID columns help too.
 2. Save it on that computer only. Treat it like the patient list it is.
-3. In the morning, export today's schedule the same way and call it `today.csv`. This one is optional, and it helps a lot: it is what makes "Maya is running late" safe to type.
+3. In the morning, export today's schedule the same way and call it `today.csv`. This one is optional, and it helps a lot: it is what covers "Grace is running late".
 4. They start the chat with `phi-guard claude --list patients.csv --today today.csv`.
-5. When you add a patient, export the list again over the old file. The very next message uses the new one. No restart.
-6. When the chat closes, it prints a receipt: how many names, numbers and dates stayed on the computer.
+5. They type `phi-guard helper add` once. That gets a small AI model that stays on the computer and looks for people who are not on your list.
+6. When you add a patient, export the list again over the old file. The very next message uses the new one. No restart.
+7. When the chat closes, it prints a receipt: how many names, numbers and dates stayed on the computer.
 
 It has been tested on Mac. It has not been tested on Windows yet.
 

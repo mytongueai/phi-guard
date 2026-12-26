@@ -15,7 +15,7 @@ test('once a patient was named, the first name or the last name alone is covered
   assert.ok(!/Dana|Quillfeather/.test(out.join(' ')), 'left in: ' + out.join(' / ')); assert.deepEqual(out.map((x) => m.restore(x)), t); assert.match(out[0], /\[\[Patient-1/);
 });
 test('everyday words and people nobody named are left alone', () => {
-  const m = createMasker({ people }), out = send(m, 'Will Marrowick called. He will call back. Will it be ready? I hope so. Will do.', '', 'Mina Hope is here. Hope this helps. Pilar from the lab dropped off a case.');
-  assert.ok(!/Marrowick|Mina/.test(out.join(' '))); assert.ok(out[0].endsWith('He will call back. Will it be ready? I hope so. Will do.'), out[0]); assert.ok(out[2].endsWith('Hope this helps. Pilar from the lab dropped off a case.'), out[2]);
-  const n = createMasker({ people }), code = 'const dana = quill(feather); // Dana wrote this'; assert.equal(n.mask(code, {}), code);
+  const m = createMasker({ people }), out = send(m, 'Will Marrowick called. He will call back. Will it be ready? I hope so. Will do.', '', 'Mina Hope is here. Hope this helps. Will from the lab dropped off a case.');
+  assert.ok(!/Marrowick|Mina/.test(out.join(' '))); assert.ok(out[0].endsWith('He will call back. Will it be ready? I hope so. Will do.'), out[0]); assert.ok(out[2].endsWith('Hope this helps. Will from the lab dropped off a case.'), out[2]);
+  const n = createMasker({ people }), code = 'const will = quill(feather); // Will wrote this'; assert.equal(n.mask(code, {}), code);
 });

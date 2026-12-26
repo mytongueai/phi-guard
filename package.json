@@ -1,11 +1,11 @@
 {
   "name": "phi-guard",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "Keeps the patients on your list out of your AI chats. Runs on your computer, between Claude Code and the AI service. No dependencies.",
   "license": "Apache-2.0",
   "bin": { "phi-guard": "cli.js" },
-  "files": ["cli.js", "mask.js", "proxy.js", "list.js", "demo.js", "pixels.js", "try-it.html", "docs", "NOTICE"],
+  "files": ["cli.js", "mask.js", "proxy.js", "list.js", "helper.js", "helper-lock.json", "demo.js", "pixels.js", "try-it.html", "docs", "NOTICE"],
   "scripts": { "test": "node --test --test-force-exit tests/*.test.mjs", "build": "node art/build.mjs", "bench": "node bench/run.mjs" },
   "engines": { "node": ">=18.17" },
   "keywords": ["phi", "pii", "privacy", "dental", "claude-code", "local-first", "redaction"]

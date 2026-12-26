@@ -4,3 +4,6 @@ Copyright 2026 PHI Guard contributors
 Licensed under the Apache License, Version 2.0.
 
 bench/names.json is drawn from US Census Bureau name files (1990 first names, 2010 surnames), which are in the public domain in the United States. First and last names are drawn apart and joined at random.
+
+The helper is not part of this repository. "phi-guard helper add" downloads it from its makers:
+OpenMed PII ClinicalE5 Small 33M (OpenMed, Apache License 2.0) and ONNX Runtime (Microsoft, MIT License).

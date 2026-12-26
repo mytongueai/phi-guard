@@ -56,7 +56,7 @@ test('the same phone or birth date written two ways is shown to the AI as the sa
 });
 test('ordinary words stay readable', async () => {
   const g = await s.guard('LName,FName\nBrown,James\nLi,Amy\nRead,Mark\nPatient,New\nHope,Mina\nCruz,Will\n');
-  for (const keep of ['mark_read and mark.read are set for each new patient exam', 'Brown spots on tooth 14', '<li>one</li> LI and li', 'New patient special: will price the crown', 'Hope this helps, James']) assert.equal(await g.say(keep), keep);
+  for (const keep of ['mark_read and mark.read are set for each new patient exam', 'Brown spots on tooth 14', '<li>one</li> LI and li', 'New patient special: will price the crown', 'Hope this helps, Hope']) assert.equal(await g.say(keep), keep);
   const t = await g.say('Mina Hope is here. Hope this helps.'); assert.ok(t.endsWith('is here. Hope this helps.'), t);
 });
 test('tools that open your own records get the real name; web lookups do not', async () => {

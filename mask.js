@@ -2,7 +2,7 @@
 // It swaps a narrow set of details: people on the patient list, phone numbers, Social Security numbers, a birth date next to a birth word, a member or chart number next to its word.
 // A value swapped once is swapped wherever it turns up again. A name that is not on the patient list is not caught here. The stand-in table lives in memory only.
 'use strict';
-const TOKEN_SRC = '\\[\\[(?:Patient|phone|ssn|date|id|text)-\\d+(?:\\.\\d+)?\\]\\]';
+const TOKEN_SRC = '\\[\\[(?:Patient|Person|phone|ssn|date|id|text)-\\d+(?:\\.\\d+)?\\]\\]';
 const TOKEN_G = new RegExp(TOKEN_SRC, 'g');
 
 // Text here is often JSON inside a string, where a line break is the two characters \n, or terminal output with colour codes (ESC[32m). Those letters are not part of the word that follows.
@@ -58,6 +58,7 @@ const RULES = [
 ];
 // A picture or a file written as text: a data address, or a very long run with no break in it. It is never opened.
 const BLOB = /data:[\w.+-]{1,60}\/[\w.+-]{1,80}(?:;[\w=-]{1,60})*;base64,[A-Za-z0-9+\/=_-]*|(?<![A-Za-z0-9+\/])[A-Za-z0-9+\/]{200,}={0,2}/g;
+const blank = (s) => (s.length > 200 ? s.replace(BLOB, (x) => (isPath(x) ? x : ' '.repeat(x.length))) : s); // pictures and keys, blanked out
 const isPath = (s) => !s.startsWith('data:') && s.length < 5000 && s.split('/').length > s.length / 25; // a long folder path is not a picture
 // In a tool call the word is the field name and the value stands alone.
 const DATE_KEY = /dob$|date[\s_]?of[\s_]?birth|birth[\s_]?(?:date|day)/i,
@@ -315,6 +316,53 @@ const RARE = new Set(
   yang wheeler cotton cruse champagne parks wood bird worthy noble friend brooks lake deer ham booker trout leger elder pagan stamper pitcher singer
   plummer hunt lent brow horn crowder peck pry gall sun fay haven baron leach coward pond weed fuller ling dow burrow clay cooper cook mason turner carpenter`.split(/\s+/),
 );
+// More last names that are ordinary words in an office. Used only for people who are not on today's schedule.
+const OFFICE_WORD = new Set(
+  `don carrier box counts count cope hooks english virgin bills flowers shorter short major best better goods goodbye friend friends friday sunday
+  monday march dollar price prices sales sale selling sells store stores street road bridge bridges brace braces implant tooth filling root canal
+  cap caps pain numb swab post posts pin pins screw file files filer form forms sheet page pages book books letter letters card cards stamp mail
+  male sheets print paper copy desk chair table light lights lamp door window wall walls floor house home homes room rooms field fields hall yard
+  garden gardens park parks farm land lands hill hills mountain valley river rivers creek wells spring springs ocean beach bay island water waters
+  fire ice snow wind winds cloud clouds sky star stars moon day days week weeks month night knight noon early late later soon past present future
+  time times hour minute second seconds third fourth first last next left right center middle high low lower upper higher large small little big
+  great grand good fine sharp blunt dull clean clear dry wet hot cold warm cool hard soft smooth rough round square flat long wide narrow deep heavy
+  dark bright fair just true false real even odd single double pair couple half whole part parts piece side sides top bottom front back ends end
+  start stop pass fail win loss lose lost find found keep held hold catch throw push pull lift drop carry bring take give given gave get got send
+  sent spend save saver pay payer paid cost charge credit debt loan rent lease buy bond stock share trust worth value case cases law laws court
+  judge justice pope king queen prince duke lord earl baron bishop priest monk nun dean cook baker butler driver farmer fisher fowler gardener
+  hunter mason miller painter plumber porter potter sheriff shepherd singer turner walker weaver wheeler worker player speaker reader writer teacher
+  student children child young youngs old elder senior junior man men woman bride love lovely loving joy happy glad moody savage wise smart swift
+  quick slow rapid strong weak power powers might may will can could would should need needs want wants wish hope hopes dream dreams think thought
+  know known knows say says said tell told ask talk speak word words note notes text call calls ring bell bells horn drum song music dance danced
+  game games ball balls bat bats net goal coach team club band crew camp church temple school college class apple berry cherry plum lemon olive
+  grape rice corn wheat bean beans pepper salt sugar honey butter milk coffee tea wine beer lunch dinner supper bread cake cotton wool silk leather
+  lace button buttons shirt coat boot boots shoe hat glove gloves mask masks gown gauze rubber metal gold silver iron steel copper brass stone
+  stones rock rocks sand clay wood woods timber branch leaf seed flower rose lily fern moss reed grass hay straw oak ash elm pine birch maple bird
+  birds hawk eagle crow dove robin swan crane drake goose finch fox wolf bear deer hart buck doe lamb bull steer horse mare colt pony fish bass pike
+  trout salmon seal shell pearl amber ruby jade crystal diamond gem jewel fee fees code codes plan plans order orders claim claims appeal appeals
+  denial member members group groups policy policies date dates name names number numbers list lists line lines key keys lock locks link links test
+  tests exam dose drug drugs shot shots nurse doctor patient care cure heal healed health healthy sick ill bone gum gums jaw lip lips tongue cheek
+  main state states server servers client payment payments null void settle settled means mean balance balances billing bill review reviews kind kinds
+  label labels index source sources guard guards mock mocks crown crowns molar molars sealant sealants host hosts port ports branch branches build
+  builds commit commits merge push release version default value values type types class function method object array string number table column row
+  rows field record records report reports result results error errors warning trace debug patch hook hooks tree root node path paths token tokens
+  key block blocks chain stack queue batch job jobs task tasks agent agents model models prompt prompts input output script command shell core base
+  frame frames layer layers panel window view views screen display render style theme layout grid border margin header footer title text image images
+  icon icons font fonts color pixel canvas brush draw ink filter filters mask match matches split join group sort search query filter limit offset
+  range scale size length width height weight depth level levels grade rate rates ratio count total sum average sample samples signal noise pattern
+  patterns format formats standard common normal special general major minor public private local global remote native direct active passive open
+  closed ready done fixed broken missing empty full copy move moves remove replace reset restore return returns repeat loop cycle phase step steps
+  stage stages process progress product products project projects program programs service services system systems network cable plug switch power
+  battery engine motor gear wheel brake track tracks trail train plane ship boat harbor port bridge tunnel tower castle hall manor abbey chapel
+  close market markets bank banks fund funds trade trader broker dealer agent merchant banker chamber chambers council senate union league guild
+  crew guest guests host hostess visitor partner partners leader leaders chief captain major colonel sergeant marshal ranger scout archer cutter
+  cooper glover chandler sawyer spicer tanner dyer thatcher tiller carver joiner glazier plan planner drafts draft outline summary detail details
+  topic topics theme story stories chapter verse page volume edition issue issues ticket tickets status alert alerts notice advice answer answers
+  question questions reason reasons cause causes effect effects impact benefit benefits coverage carriers copay deductible allowance waiver premium
+  approval approvals referral referrals visit visits recall recalls waiting canceled cancelled confirm confirmed schedule schedules slot slots
+  chin nose eye eyes ear ears hand hands arm arms leg legs foot feet neck head heart blood brown green black white gray grey blue read`.split(/\s+/),
+);
+const ordinary = (w) => !PERSON.has(w) && (OFFICE_WORD.has(w) || EVERYDAY.has(w) || SMALL.has(w) || RARE.has(w) || FUNCTION_WORD.test(w) || TWO.test(w));
 // An everyday name in small letters ("will", "may", "bill") means the patient when the words around it speak of a person.
 const ORDINARY_BEFORE = /^(?:the|a|an|this|that|these|those|his|her|their|my|our|your|no|any|each|every|of|by|per|new|old|last|we|you|i|it|he|she|they|who|which|what|please|to|not|never|also|always|then|there|one|two|big|small|first|next|same|full|total)$/;
 const PERSON_BEFORE = /^(?:ask|tell|remind|thank|hi|hey|hello|dear|told|asked|called|texted|emailed|saw|named|meet|remember)$/;
@@ -325,6 +373,7 @@ const FIRST = /^(?:ma|will|may|mark|bill|grace|joy|hope|frank|drew|patty|pat|pen
 // The same words when they are not a name: "grace period", "drew blood", "cotton roll".
 const NOT_A_NAME = /^(?:grace period|drew (?:blood|a|an|the|it|up|out|labs|attention)|frank (?:discussion|talk|conversation|pus|exposure|bleeding|caries|decay)|gene (?:therapy|test|testing|panel)|cotton (?:rolls?|pellets?|swabs?|balls?|tips?|pliers|forceps)|(?:wood|parks|lake|bird|horn|sun|weed|clay|garden|forest) (?:sticks?|points?|wedges?|and|or|exposure|damage|use|street|st|ave|dr)|skip (?:the|this|that|it|to|a|lunch|if)|cook (?:the|it|dinner)|hunt (?:for|down)|pry (?:it|the|open)|penny (?:for|wise)|jack (?:of|up))\b/;
 const NAME_FIELD = /(?:name|patient|pt|guarantor|subscriber|insured|contact|first|last|surname|filed_under|filed under|member)["'\u2019]?\s*(?:=|:|=>|==)\s*\\?["']?$/i;
+const SMALL_PART = /^(?:de|la|del|los|las|van|der|den|von|di|da|dos|das|du|el|al|bin|ibn|ter|ten)$/; // the small words inside a name
 const FUNCTION_WORD = /^(?:her|him|his|he|she|they|them|you|me|us|we|it|my|our|your|the|an?|that|this|who|what|when|so|do|go|see|say|just|few)$/;
 const PERSON_AFTER = /^(?:called|calls|wants|wanted|needs|needed|says|said|asked|asks|owes|cancelled|canceled|arrived|missed|texted|emailed|signed|thinks|hates|likes|cant|wont|didnt|doesnt|would|wouldnt|rescheduled|tolerated|presented|presents|reports|reported|states|stated|declined|refused|agreed|signs|can|cannot|pays|prefers|gonna|aware|asking)$/;
 const MAYBE_AFTER = /^(?:is|was|has|had|came|comes|paid|left|got|gets|isnt|wasnt|hasnt)$/;
@@ -396,9 +445,12 @@ function createMasker(roster) {
   const pieces = new Map(); // first word -> parts of names that were given a stand-in, as they were written
   const byWord = { all: new Map(), shapes: new Map() };
   const byDigits = { all: new Map(), shapes: new Map() };
-  const phones = new Set(),
-    ssns = new Set(),
-    births = new Set();
+  // Each value says whether it is only the helper's hunch. A hunch is not used on the AI tool's own instructions.
+  const phones = new Map(),
+    ssns = new Map(),
+    births = new Map();
+  const note = (table, k, hunch) => void ((!hunch || !table.has(k)) && table.set(k, !!hunch));
+  const knows = (table, k, tool) => table.has(k) && !(tool && table.get(k));
   let hits = 0;
   let learnt = 0;
   let clock = 0; // counts names as they are met, to tell who was named last
@@ -422,31 +474,64 @@ function createMasker(roster) {
     }
     return add(`[[${word}-${e.number}.${++e.forms}]]`, value);
   };
+  // People the helper found, who are not on the list. "Zelda" after "Zelda Brisby" is the same person. "Zelda Morgan" is somebody else, and then "Zelda" alone could be either.
+  const met = new Set(), // every word of their names
+    others = []; // { words, who }
+  let found = new Map(); // text -> what the helper saw in it, for this request
+  // Van and Al can be first names, so a small word is dropped only inside a name or in small letters.
+  const nameWords = (v) =>
+    v
+      .split(/[^\p{L}\p{M}\p{N}]+/u)
+      .filter((x, i) => x.length > 1 && !(SMALL_PART.test(plain(x)) && (i || SMALL_PART.test(x))))
+      .map((x) => plain(x));
+  const sameName = (a, b) => (a.length === 1 || b.length === 1 ? a.some((x) => b.includes(x)) : a[0] === b[0] && a[a.length - 1] === b[b.length - 1]) || [...a].sort().join() === [...b].sort().join();
+  const stranger = (value) => {
+    const words = nameWords(value);
+    if (!words.length) return standIn('Person', value);
+    const same = others.filter((p) => sameName(words, p.words)),
+      fuller = words.length > 1 && same.find((p) => p.words.length > 1);
+    let one = fuller || (same.length === 1 ? same[0] : null);
+    if (!one && same.length && words.length === 1) return standIn('Person', value, '?' + words[0]);
+    if (!one) others.push((one = { words, who: words.join(' ') }));
+    if (words.length > one.words.length) {
+      one.words = words;
+      learnt++;
+    }
+    for (const x of words)
+      if (!met.has(x) && !SMALL_PART.test(x)) {
+        met.add(x);
+        learnt++;
+      }
+    return standIn('Person', value, one.who);
+  };
   const valueStandIn = (word, value) => {
     const days = word === 'date' ? readDates(value) : NONE;
     return standIn(word, value, word === 'phone' || word === 'ssn' ? digitsOf(value) : days.find((d) => births.has(d)) || days[0] || value);
   };
 
   // Known values are looked up whole, by the few lengths they come in, so a long table costs no more than a short one.
-  const remember = (kind, word, value, loose) => {
-    if (kind === 'PHONE' && digitsOf(value).length === 10) return void phones.add(digitsOf(value));
-    if (kind === 'SSN') return void ssns.add(digitsOf(value));
-    if (kind === 'DATE' && readDates(value).length) return readDates(value).forEach((d) => births.add(d));
+  const remember = (kind, word, value, loose, hunch) => {
+    if (kind === 'PHONE' && digitsOf(value).length === 10) return note(phones, digitsOf(value), hunch);
+    if (kind === 'SSN') return note(ssns, digitsOf(value), hunch);
+    if (kind === 'DATE' && readDates(value).length) return readDates(value).forEach((d) => note(births, d, hunch));
     const f = firstWord(value);
     if (!f) return;
     const table = kind !== 'ID' && digit(f.w[0]) ? byDigits : byWord;
-    if (table.all.has(value)) return;
-    table.all.set(value, { value, kind, word, loose });
+    const old = table.all.get(value);
+    if (old && !hunch) old.hunch = false;
+    if (old) return;
+    table.all.set(value, { value, kind, word, loose, hunch });
     table.shapes.set(f.lead + ',' + value.length, [f.lead, value.length]);
   };
   const learned = new Set();
-  const learn = (kind, word, value) => {
-    if (!learned.has(word + '|' + value)) {
-      learned.add(word + '|' + value);
+  const learn = (kind, word, value, hunch) => {
+    const key = word + '|' + value;
+    if (!learned.has(key) && !(hunch && learned.has('?' + key))) {
+      learned.add((hunch ? '?' : '') + key);
       learnt++;
       // A short or round number is too ordinary to look for in other people's text. It is still swapped in the model's own earlier turns.
       const enough = value.length >= 6 && (/[A-Za-z]/.test(value) ? value.replace(/\D/g, '').length >= 4 : !value.endsWith('000'));
-      remember(kind, word, value, kind === 'ID' && !enough);
+      remember(kind, word, value, kind === 'ID' && !enough, hunch);
     }
     return valueStandIn(word, value);
   };
@@ -473,9 +558,20 @@ function createMasker(roster) {
       push(halves, seq[0], { seq, p, strict: true, small: seq.some((w) => w.length > 1 && !TWO.test(w) && (PERSON.has(w) || (!SMALL.has(w) && !EVERYDAY.has(w)))), rare: seq.some((w) => RARE.has(w)) });
     }
   };
+  // Not expected today: a part of the name is hidden on its own only when it is no ordinary word. "Doris" goes, "Grace" and "Box" stay.
+  const learnAlways = (p) => {
+    if (!p.always) p.always = new Set();
+    for (const seq of [...p.firsts, ...p.nicks, ...p.lasts]) {
+      const key = seq.join(' ');
+      if (p.always.has(key) || key === p.middle || (seq.length === 1 && (key.length < 3 || ordinary(key)))) continue;
+      p.always.add(key);
+      push(halves, seq[0], { seq, p, strict: true, small: true });
+    }
+  };
   const load = () => {
     for (const [kind, word, v] of known.values) remember(kind, word, v, false);
     for (const p of known.list) if (p.today) learnToday(p);
+      else learnAlways(p);
   };
   load();
   // A newer copy of the list. It only adds: nobody covered earlier in this chat is uncovered by it.
@@ -499,6 +595,10 @@ function createMasker(roster) {
   const capital = (ws, k, n) => ws.slice(k, k + n).some((t) => t.up);
   const spanOfName = (p, from, to, text, take, whole) => {
     const value = text.slice(from, to);
+    // LUU588019498 is a member number, not Miguel Luu: a short name with a long number stuck to it goes whole. Vantrell20240315.jpg keeps its date.
+    const dated = /^\p{Lu}\p{Ll}/u.test(value) && /^(?:(?:19|20)\d{6}|\d{4}(?:19|20)\d\d)(?!\d)/.test(text.slice(to, to + 9)); // Theo20240315
+    const stuck = !dated && /^\p{L}{2,4}$/u.test(value) && text.slice(to, to + 40).match(/^\d{5,}/);
+    if (stuck && take(from, value + stuck[0], 'ID', null, () => valueStandIn('id', value + stuck[0]))) return true;
     return take(from, value, 'NAME', p, () => {
       if (!whole) {
         const f = firstWordOf(value);
@@ -635,7 +735,7 @@ function createMasker(roster) {
       if (halves.size) {
         for (const x of w) {
           for (const h of halves.get(x) || NONE) {
-            if (h.quiet) continue;
+            if (h.quiet || (t.w === 'don' && /^['\u2019]t\b/i.test(text.slice(t.end, t.end + 3)))) continue; // "don't" is not Don
             const end = endOf(text, ws, k, h.seq);
             if (
               !end ||
@@ -663,11 +763,11 @@ function createMasker(roster) {
     meet(Infinity);
   }
   // A value seen before, or on the list, at place i.
-  function knownValue(text, i, table, own, take) {
+  function knownValue(text, i, table, o, take) {
     for (const [lead, size] of table.shapes.values()) {
       const start = i - lead;
       const e = start < 0 ? undefined : table.all.get(text.slice(start, start + size));
-      if (!e || (e.loose && !own) || (e.kind === 'ID' ? alnum : digit)(text[start + size])) continue;
+      if (!e || (e.loose && !o.own) || (e.hunch && o.tool) || (e.kind === 'ID' ? alnum : digit)(text[start + size])) continue;
       take(start, e.value, e.kind, null, () => valueStandIn(e.word, e.value));
     }
   }
@@ -709,7 +809,7 @@ function createMasker(roster) {
       for (const x of text.matchAll(TOKEN_G)) take(x.index, x[0], null, null, o.keep ? () => x[0] : () => standIn('text', x[0]));
     }
     const hasDigit = /\d/.test(text);
-    const ws = known.list.length || (hasDigit && byWord.all.size) ? readWords(open) : NONE;
+    const ws = known.list.length || met.size || (hasDigit && byWord.all.size) ? readWords(open) : NONE;
     // A birth date with the month in letters goes before names: the April in "April 14, 1972" is not the patient April.
     if (hasDigit && known.list.length) {
       const early = (x, word) => {
@@ -723,7 +823,7 @@ function createMasker(roster) {
         if (p) spanOfName(p, prev.at, prev.end, text, take);
       };
       for (const [kind, word, re] of RULES) if (kind === 'DATE') for (const x of open.matchAll(re)) early(x, word);
-      if (births.size) for (const x of open.matchAll(ANY_DATE)) if (readDates(x[0]).some((d) => births.has(d))) early(x, 'date');
+      if (births.size) for (const x of open.matchAll(ANY_DATE)) if (readDates(x[0]).some((d) => knows(births, d, o.tool))) early(x, 'date');
     }
     if (known.list.length) {
       splitNames(text, ws, take, fullNames(text, ws, take));
@@ -737,12 +837,19 @@ function createMasker(roster) {
       for (const [kind, word, re] of RULES)
         for (const x of open.matchAll(re)) if (kind !== 'PHONE' || !TOLL_FREE.test(digitsOf(x[0])) || phones.has(digitsOf(x[0]).slice(-10))) value(kind, word)(x);
       if (o.key && ID_KEY.test(o.key) && ID_ALL.test(text)) value('ID', 'id')(whole);
-      if (phones.size) for (const x of open.matchAll(ANY_PHONE)) if (phones.has(digitsOf(x[0]))) value('PHONE', 'phone')(x);
-      if (ssns.size) for (const x of open.matchAll(ANY_SSN)) if (ssns.has(digitsOf(x[0]))) value('SSN', 'ssn')(x);
-      if (births.size) for (const x of open.matchAll(ANY_DATE)) if (readDates(x[0]).some((d) => births.has(d))) value('DATE', 'date')(x);
-      if (byWord.all.size) for (const { at: i, inside } of ws) if (!inside) knownValue(text, i, byWord, o.own, take);
-      if (byDigits.all.size) for (const x of open.matchAll(/\d+/g)) knownValue(text, x.index, byDigits, o.own, take);
+      if (phones.size) for (const x of open.matchAll(ANY_PHONE)) if (knows(phones, digitsOf(x[0]), o.tool)) value('PHONE', 'phone')(x);
+      if (ssns.size) for (const x of open.matchAll(ANY_SSN)) if (knows(ssns, digitsOf(x[0]), o.tool)) value('SSN', 'ssn')(x);
+      if (births.size) for (const x of open.matchAll(ANY_DATE)) if (readDates(x[0]).some((d) => knows(births, d, o.tool))) value('DATE', 'date')(x);
+      if (byWord.all.size) for (const { at: i, inside } of ws) if (!inside) knownValue(text, i, byWord, o, take);
+      if (byDigits.all.size) for (const x of open.matchAll(/\d+/g)) knownValue(text, x.index, byDigits, o, take);
     }
+    // Last, so the list always wins: what the helper saw in this text, then anybody it met earlier in the chat.
+    for (const x of found.get(text) || NONE) {
+      const v = text.slice(x.from, x.to);
+      if (x.kind !== 'name') take(x.from, v, x.kind.toUpperCase(), null, () => learn(x.kind.toUpperCase(), x.kind, v, true));
+      else if (!take(x.from, v, 'PERSON', null, () => stranger(v))) for (const y of v.matchAll(/[\p{L}\p{M}]{2,}/gu)) take(x.from + y.index, y[0], 'PERSON', null, () => stranger(y[0]));
+    }
+    if (met.size && !o.tool) for (const t of ws) if (t.w.length > 2 && met.has(t.w) && !ordinary(t.w)) take(t.at, text.slice(t.at, t.end), 'PERSON', null, () => stranger(text.slice(t.at, t.end)));
     if (!spans.length) return text;
 
     spans.sort((x, y) => x.from - y.from);
@@ -766,6 +873,9 @@ function createMasker(roster) {
     mask,
     restore,
     update,
+    expect: (seen) => {
+      found = seen;
+    }, // what the helper saw, by text
     begin: () => {
       opened = clock;
     }, // a new request is read from its start
@@ -777,4 +887,4 @@ function createMasker(roster) {
     kept: () => ({ ...numbers }),
   };
 }
-if (typeof module !== 'undefined') module.exports = { createMasker, readRoster, TOKEN_SRC, TOKEN_G };
+if (typeof module !== 'undefined') module.exports = { createMasker, readRoster, TOKEN_SRC, TOKEN_G, ordinary, NAME_FIELD, TOLL_FREE, SMALL_PART, PERSON_AFTER, blank };
